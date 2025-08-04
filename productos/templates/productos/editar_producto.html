@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block title %}Editar Producto{% endblock %}
+
+{% block content %}
+<h1>Editar Producto</h1>
+
+<form method="POST" enctype="multipart/form-data" action="{% url 'editar_producto' producto.id %}">
+    {% csrf_token %}
+    <div class="form-group">
+        <label for="codigo">Código</label>
+        <input type="text" name="codigo" id="codigo" class="form-control" value="{{ producto.codigo }}" required>
+    </div>
+    <div class="form-group">
+        <label for="nombre">Nombre</label>
+        <input type="text" name="nombre" id="nombre" class="form-control" value="{{ producto.nombre }}" required>
+    </div>
+    <div class="form-group">
+        <label for="precio_costo">Precio Costo</label>
+        <input type="number" step="0.01" name="precio_costo" id="precio_costo" class="form-control" value="{{ producto.precio_costo }}" required>
+    </div>
+    <div class="form-group">
+        <label for="cantidad_total">Cantidad Total</label>
+        <input type="number" name="cantidad_total" id="cantidad_total" class="form-control" value="{{ producto.cantidad_total }}" required>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+    <a href="{% url 'lista_productos' %}" class="btn btn-secondary">Cancelar</a>
+</form>
+{% endblock %}
+
+

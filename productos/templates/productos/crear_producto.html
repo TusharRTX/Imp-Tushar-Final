@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}Crear Producto{% endblock %}
+
+{% block content %}
+<h1>Crear Producto</h1>
+
+<h2>Agregar Producto Manualmente</h2>
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-primary">Crear Producto</button>
+</form>
+
+<hr>
+
+<h2>Cargar Productos desde Excel</h2>
+<form method="post" action="{% url 'cargar_productos' %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="mb-3">
+        <label for="archivo_excel">Seleccionar archivo Excel:</label>
+        <input type="file" name="archivo_excel" id="archivo_excel" class="form-control" accept=".xlsx, .xls" required>
+    </div>
+    <button type="submit" class="btn btn-success">Cargar Productos</button>
+</form>
+
+<a href="{% url 'lista_productos' %}" class="btn btn-secondary mt-3">Volver</a>
+{% endblock %}

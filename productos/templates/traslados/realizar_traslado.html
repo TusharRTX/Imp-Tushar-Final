@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Realizar Traslado{% endblock %}
+
+{% block content %}
+<h1>Realizar Traslado de Productos</h1>
+
+<!-- Barra de búsqueda -->
+<form method="GET" action="{% url 'realizar_traslado' %}" class="mb-3">
+    <div class="input-group">
+        <input type="text" name="q" class="form-control" placeholder="Buscar producto por código o nombre..." value="{{ request.GET.q }}">
+        <button class="btn btn-primary" type="submit">Buscar</button>
+    </div>
+</form>
+
+<!-- Mostrar resultados si hay una búsqueda -->
+{% if productos %}
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Código</th>
+            <th>Nombre</th>
+            <th>Categoría</th>
+            <th>Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for producto in productos %}
+        <tr>
+            <td>{{ producto.codigo }}</td>
+            <td>{{ producto.nombre }}</td>
+            <td>{{ producto.categoria|default:"Sin Categoría" }}</td>
+            <td>
+                <a href="{% url 'realizar_traslado' %}?producto_id={{ producto.id }}" class="btn btn-success btn-sm">Seleccionar</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<!-- Formulario para traslado si hay un producto seleccionado -->
+{% if producto_seleccionado %}
+<form method="POST" action="{% url 'realizar_traslado' %}">
+    {% csrf_token %}
+    <input type="hidden" name="producto_id" value="{{ producto_seleccionado.id }}">
+
+    <div class="mb-3">
+        <label>Producto Seleccionado:</label>
+        <input type="text" class="form-control" value="{{ producto_seleccionado.nombre }}" readonly>
+    </div>
+
+    <!-- Tabla con las cantidades del producto seleccionado en todas las bodegas -->
+    <div class="mt-4">
+        <h4>Inventario del Producto Seleccionado</h4>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Bodega</th>
+                    <th>Cantidad</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inventario in inventarios %}
+                <tr>
+                    <td>{{ inventario.bodega.nombre }}</td>
+                    <td>{{ inventario.cantidad }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Selección de bodega origen -->
+    <div class="form-group mb-3">
+        <label for="bodega_origen">Bodega Origen:</label>
+        <select name="bodega_origen" id="bodega_origen" class="form-control" required>
+            {% for bodega in bodegas %}
+            <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Selección de bodega destino -->
+    <div class="form-group mb-3">
+        <label for="bodega_destino">Bodega Destino:</label>
+        <select name="bodega_destino" id="bodega_destino" class="form-control" required>
+            {% for bodega in bodegas %}
+            <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Campo para cantidad -->
+    <div class="form-group mb-3">
+        <label for="cantidad">Cantidad:</label>
+        <input type="number" name="cantidad" id="cantidad" class="form-control" required>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Realizar Traslado</button>
+</form>
+{% endif %}
+{% endblock %}
+
+    
+
+
+
+
+

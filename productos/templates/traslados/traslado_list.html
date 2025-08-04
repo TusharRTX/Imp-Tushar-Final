@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Listado de Traslados{% endblock %}
+
+{% block content %}
+<h1>Listado de Traslados</h1>
+
+<!-- Filtro por fecha -->
+<form method="GET" action="{% url 'traslado_list' %}" class="mb-3">
+    <div class="row">
+        <div class="col-md-4">
+            <input type="date" name="fecha" class="form-control" value="{{ fecha }}">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+        </div>
+    </div>
+</form>
+
+{% if traslados %}
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Producto</th>
+            <th>Bodega Origen</th>
+            <th>Bodega Destino</th>
+            <th>Cantidad</th>
+            <th>Precio Costo</th>
+            <th>Total</th>
+            <th>Fecha</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for traslado in traslados %}
+        <tr>
+            <td>{{ traslado.producto.nombre }}</td>
+            <td>{{ traslado.bodega_origen.nombre }}</td>
+            <td>{{ traslado.bodega_destino.nombre }}</td>
+            <td>{{ traslado.cantidad }}</td>
+            <td>${{ traslado.precio_costo|floatformat:2 }}</td>
+            <td>${{ traslado.total_fila|floatformat:2 }}</td>
+            <td>{{ traslado.fecha_traslado|date:"d M Y, h:i a" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+    <tfoot>
+        <tr>
+            <td colspan="5" class="text-end"><strong>Total trasladado:</strong></td>
+            <td colspan="2"><strong>${{ total_general|floatformat:2 }}</strong></td>
+        </tr>
+    </tfoot>
+</table>
+{% else %}
+<p class="text-warning">No se encontraron traslados para la fecha seleccionada.</p>
+{% endif %}
+
+{% endblock %}
+

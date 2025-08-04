@@ -1,0 +1,29 @@
+Hola necesito crear un programa de inventario ocupando django (tengo instalado el django, el cors-headers y restframework) y usaré mi base de datos local MySQL maria db que tiene de nombre: "root" y contraseña: "t26341194m"
+
+La idea del programa es que tengan 10 bodegas asi:
+
+Local
+Bodega 1
+Bodega 2
+Bodega 3
+ATB Hall
+ATB 1
+ATB 2
+ATB 3
+ATB 3A
+ATB 4
+
+
+El programa debe permitir crear productos (código, nombre, tamaño, categoría (opcional), precio detalle, precio mayor, precio costo, cantidad total y cargar l imagen del producto y guardarla en la DB para después visualizar)
+
+Para estos productos debe haber un aparatado para poder editar todos sus campos y poder actualizarlos
+
+(Cabe recalcar que en esta pagina debe haber un buscador que me ayude a buscar mi producto ya sea por la coincidencia del nombre o código del producto, básicamente busca todos los productos registrados en la BD y yo debo de colocar el código o nombre y si se parece en la barra de búsqueda antes de apertar me salen las coicidencias y me debe de redirigir a editar ese producto)
+
+
+Tambien el programa como te dije al principio tiene bodegas, debe de haber paginas para ir a cada bodega y en cada bodega poder distribuir los productos (puede pasar que del producto n°1 haya por ejemplo 3 en una bodega, 4 en otra y 7 en otra y así) debes de entonces darme la opción de distribuir y hacer traslados de productos entre todas las bodegas (editar manualmente la cantidades de las bodegas también y que eso por ejemplo se actualice la cantidad total del producto en la tabla del producto.  
+
+Ahí tu vez si en la tabla producto haces más campos como cantidad_local, cantidad_bodega1, etc... o lo haces en 1 y después lo distribuyes, tu escoge como sea más facil
+
+
+Debe haber otra pagina que me diga que hay en cada bodega ordenda en un card (nombre, código, cantidad, los tres precios)

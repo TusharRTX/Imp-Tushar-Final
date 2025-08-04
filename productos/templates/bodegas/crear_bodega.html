@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block title %}Crear Bodega{% endblock %}
+
+{% block content %}
+<h1>Crear Bodega</h1>
+
+<form method="post">
+    {% csrf_token %}
+    <div class="form-group">
+        <label for="nombre">Nombre de la Bodega:</label>
+        <input type="text" name="nombre" id="nombre" class="form-control" required>
+    </div>
+    <button type="submit" class="btn btn-success mt-3">Crear</button>
+</form>
+{% endblock %}

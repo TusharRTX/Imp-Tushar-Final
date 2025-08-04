@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block title %}Productos en Bodega{% endblock %}
+
+{% block content %}
+<h1>Productos en Bodega: {{ bodega.nombre }}</h1>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Producto</th>
+            <th>Cantidad</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for inventario in inventarios %}
+        <tr>
+            <td>{{ inventario.producto.nombre }}</td>
+            <td>{{ inventario.cantidad }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<a href="{% url 'lista_bodegas' %}" class="btn btn-primary">Volver a Bodegas</a>
+{% endblock %}
