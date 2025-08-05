@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% block title %}Ventas Bodega{% endblock %}
+
+{% block content %}
+<h1>Ventas desde Bodegas</h1>
+
+<form method="post">
+    {% csrf_token %}
+
+    <!-- Selección de Bodega -->
+    <div class="mb-3">
+        <label for="bodega_id" class="form-label">Seleccionar Bodega</label>
+        <select name="bodega_id" id="bodega_id" class="form-control" required>
+            <option value="">-- Selecciona una bodega --</option>
+            {% for bodega in bodegas %}
+                <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Selector con búsqueda para productos -->
+    <div class="input-group mb-3">
+        <input type="text" id="busqueda_producto" class="form-control" placeholder="Buscar producto por nombre o código...">
+        <button type="button" class="btn btn-outline-secondary" id="btn_buscar">🔍 Buscar</button>
+    </div>
+
+    <!-- Resultados de búsqueda -->
+    <div id="resultados_busqueda" class="mb-3"></div>
+
+    <!-- Tabla de productos seleccionados -->
+    <h5>Productos a vender</h5>
+    <table class="table table-bordered" id="tabla_productos">
+        <thead>
+            <tr>
+                <th>Producto</th>
+                <th>Cantidad</th>
+                <th>Quitar</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <!-- Campo oculto para enviar los productos -->
+    <input type="hidden" name="productos_json" id="productos_json">
+
+    <button type="submit" class="btn btn-success">Vender</button>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const productos = {{ productos|safe }};
+    const tabla = document.getElementById("tabla_productos").getElementsByTagName('tbody')[0];
+    const productosSeleccionados = [];
+
+    document.getElementById("btn_buscar").addEventListener("click", () => {
+        const query = document.getElementById("busqueda_producto").value.toLowerCase();
+        const resultadosDiv = document.getElementById("resultados_busqueda");
+        resultadosDiv.innerHTML = "";
+
+        const resultados = productos.filter(p =>
+            p.nombre.toLowerCase().includes(query) || p.codigo.toLowerCase().includes(query)
+        );
+
+        if (resultados.length === 0) {
+            resultadosDiv.innerHTML = "<p>No se encontraron productos.</p>";
+        } else {
+            resultados.forEach(p => {
+                const div = document.createElement("div");
+                div.className = "mb-2";
+                div.innerHTML = `
+                    <strong>${p.nombre}</strong> (Código: ${p.codigo})
+                    <input type="number" id="cantidad_${p.id}" min="1" placeholder="Cantidad" style="width:100px; margin-left:10px;">
+                    <button type="button" class="btn btn-sm btn-primary ms-2" onclick="agregarProducto(${p.id}, '${p.nombre}')">Agregar</button>
+                `;
+                resultadosDiv.appendChild(div);
+            });
+        }
+    });
+
+    function agregarProducto(id, nombre) {
+        const cantidadInput = document.getElementById(`cantidad_${id}`);
+        const cantidad = parseInt(cantidadInput.value);
+
+        if (!cantidad || cantidad < 1) {
+            alert("Cantidad inválida");
+            return;
+        }
+
+        if (productosSeleccionados.some(p => p.id === id)) {
+            alert("Producto ya agregado");
+            return;
+        }
+
+        productosSeleccionados.push({ id, nombre, cantidad });
+
+        const row = tabla.insertRow();
+        row.innerHTML = `
+            <td>${nombre}</td>
+            <td>${cantidad}</td>
+            <td><button type="button" class="btn btn-danger btn-sm" onclick="quitarProducto(this, ${id})">X</button></td>
+        `;
+
+        actualizarJSON();
+    }
+
+    function quitarProducto(btn, id) {
+        const row = btn.parentNode.parentNode;
+        row.remove();
+        const index = productosSeleccionados.findIndex(p => p.id === id);
+        if (index !== -1) productosSeleccionados.splice(index, 1);
+        actualizarJSON();
+    }
+
+    function actualizarJSON() {
+        document.getElementById("productos_json").value = JSON.stringify(productosSeleccionados);
+    }
+
+    // --- Agregado para que Enter funcione como click en buscar ---
+    document.getElementById("busqueda_producto").addEventListener("keydown", function(event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            document.getElementById("btn_buscar").click();
+        }
+    });
+</script>
+{% endblock %}
+
+

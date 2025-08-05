@@ -32,6 +32,10 @@ urlpatterns = [
     path('verificar-configuracion/', views.verificar_configuracion, name='verificar_configuracion'),
     path('verificar-archivo/', views.verificar_archivo, name='verificar_archivo'),
 
+    path('ventas/bodega/', views.ventas_bodega, name='ventas_bodega'),
+    path('ventas/bodega/logs/', views.logs_ventas_bodega, name='logs_ventas_bodega'),
+
+
 
 ] 
 

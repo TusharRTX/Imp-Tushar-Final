@@ -51,3 +51,16 @@ class Traslado(models.Model):
     def __str__(self):
         return f"Traslado {self.cantidad} unidades de {self.producto.nombre} de {self.bodega_origen.nombre} a {self.bodega_destino.nombre}"
 
+class VentaBodega(models.Model):
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE)
+    bodega = models.ForeignKey(Bodega, on_delete=models.CASCADE)
+    cantidad = models.PositiveIntegerField()
+    precio_costo = models.DecimalField(max_digits=10, decimal_places=2, default=0)  # 👈 Añadir este campo
+    fecha_venta = models.DateTimeField(auto_now_add=True)
+
+    def total(self):
+        return self.precio_costo * self.cantidad
+
+    def __str__(self):
+        return f"{self.cantidad} unidades de {self.producto.nombre} vendidas desde {self.bodega.nombre} el {self.fecha_venta.strftime('%Y-%m-%d')}"
+

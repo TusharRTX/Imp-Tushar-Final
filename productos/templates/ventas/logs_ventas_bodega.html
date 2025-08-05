@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Logs Venta Bodega{% endblock %}
+
+{% block content %}
+<h1>Historial de Ventas desde Bodegas</h1>
+
+<!-- Filtro por fecha -->
+<form method="GET" action="{% url 'logs_ventas_bodega' %}" class="mb-3">
+    <div class="row">
+        <div class="col-md-4">
+            <input type="date" name="fecha" class="form-control" value="{{ fecha }}">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+        </div>
+    </div>
+</form>
+
+<!-- Tabla de resultados -->
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Fecha</th>
+            <th>Bodega</th>
+            <th>Producto</th>
+            <th>Cantidad</th>
+            <th>Precio Costo</th>
+            <th>Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% with total_general=0 %}
+        {% for venta in logs %}
+        {% with total_linea=venta.cantidad|floatformat:2|floatformat:0|add:venta.precio_costo %}
+        <tr>
+            <td>{{ venta.fecha_venta|date:"Y-m-d H:i" }}</td>
+            <td>{{ venta.bodega.nombre }}</td>
+            <td>{{ venta.producto.nombre }}</td>
+            <td>{{ venta.cantidad }}</td>
+            <td>${{ venta.precio_costo|floatformat:2 }}</td>
+            <td>${{ venta.total|floatformat:2 }}</td>
+        </tr>
+        {% endwith %}
+        {% endfor %}
+        {% endwith %}
+    </tbody>
+    {% if logs %}
+    <tfoot>
+        <tr>
+            <td colspan="5" class="text-end"><strong>Total del día:</strong></td>
+            <td><strong>${{ total_general|floatformat:2 }}</strong></td>
+        </tr>
+    </tfoot>
+    {% endif %}
+</table>
+
+{% endblock %}
+

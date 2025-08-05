@@ -348,6 +348,97 @@ def verificar_archivo(request):
     print(f"Ruta: {path_imagen}, Existe: {existe}")
     return HttpResponse(f"Archivo {'encontrado' if existe else 'no encontrado'} en la consola")
 
+from .models import VentaBodega
+
+from django.http import JsonResponse
+import json
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+import json
+from .models import Producto, Bodega, Inventario, VentaBodega
+from django.utils.dateparse import parse_date
+from django.utils.timezone import localtime
+
+def ventas_bodega(request):
+    bodegas = Bodega.objects.exclude(nombre__iexact="Local")
+    productos = list(Producto.objects.values('id', 'nombre', 'codigo'))
+
+    if request.method == "POST":
+        bodega_id = request.POST.get("bodega_id")
+        productos_json = request.POST.get("productos_json")
+
+        try:
+            productos_data = json.loads(productos_json)
+        except json.JSONDecodeError:
+            messages.error(request, "Error en los productos seleccionados.")
+            return redirect('ventas_bodega')
+
+        bodega = get_object_or_404(Bodega, id=bodega_id)
+
+        errores = []
+        for item in productos_data:
+            producto_id = item["id"]
+            cantidad = int(item["cantidad"])
+
+            producto = get_object_or_404(Producto, id=producto_id)
+            inventario = Inventario.objects.filter(producto=producto, bodega=bodega).first()
+
+            if inventario and inventario.cantidad >= cantidad:
+                # Descontar stock
+                inventario.cantidad -= cantidad
+                inventario.save()
+
+                # Registrar venta con precio_costo actual
+                VentaBodega.objects.create(
+                    producto=producto,
+                    bodega=bodega,
+                    cantidad=cantidad,
+                    precio_costo=producto.precio_costo
+                )
+            else:
+                errores.append(f"Sin stock suficiente para {producto.nombre}")
+
+        if errores:
+            for err in errores:
+                messages.error(request, err)
+            # Vuelve a la misma página para corregir
+            return redirect('ventas_bodega')
+        else:
+            messages.success(request, "Venta realizada correctamente.")
+            # Redirige a la página de logs tras venta exitosa
+            return redirect('logs_ventas_bodega')
+
+    return render(request, 'ventas/ventas_bodega.html', {
+        'bodegas': bodegas,
+        'productos': productos,
+    })
+
+
+def logs_ventas_bodega(request):
+    fecha = request.GET.get("fecha")
+    ventas = VentaBodega.objects.all().order_by("-fecha_venta")
+
+    if fecha:
+        fecha_parsed = parse_date(fecha)
+        ventas = [venta for venta in ventas if localtime(venta.fecha_venta).date() == fecha_parsed]
+
+    total_general = sum([venta.total() for venta in ventas])
+
+    return render(request, 'ventas/logs_ventas_bodega.html', {
+        'logs': ventas,
+        'fecha': fecha,
+        'total_general': total_general,
+    })
+
+
+
+
+
+
+
+
+
 
 
 
