@@ -71,59 +71,67 @@ def cargar_productos(request):
     return redirect('crear_producto')
 
 
+from django.shortcuts import get_object_or_404, render
+from django.http import HttpResponseRedirect
+from django.urls import reverse
+from django.contrib import messages
 
-# Vista para asignar un producto a las bodegas
 def asignar_producto(request, producto_id):
     producto = get_object_or_404(Producto, id=producto_id)
     bodegas = Bodega.objects.all()
 
-    # Crear una lista de tuplas (bodega, cantidad) para facilitar el acceso en la plantilla
+    # Cargar inventarios actuales
     inventario_bodegas = []
+    inventarios_dict = {}  # Guardamos para acceso rápido
     for bodega in bodegas:
         inventario = producto.inventarios.filter(bodega=bodega).first()
-        cantidad = inventario.cantidad if inventario else 0
-        inventario_bodegas.append((bodega, cantidad))  # Añadir bodega y su cantidad al listado
+        cantidad_actual = inventario.cantidad if inventario else 0
+        inventario_bodegas.append((bodega, cantidad_actual))
+        inventarios_dict[bodega.id] = inventario
+
+    stock_total = producto.stock_total()  # 🔹 Stock real actual
 
     if request.method == "POST":
-        total_asignado = 0
-        asignaciones = {}
+        total_nuevo = 0
+        nuevas_cantidades = {}
 
-        # Procesar las cantidades asignadas por cada bodega
+        # Capturar nuevas cantidades
         for bodega in bodegas:
-            cantidad = int(request.POST.get(f"bodega_{bodega.id}", 0))
-            total_asignado += cantidad
-            asignaciones[bodega] = cantidad
+            cantidad_nueva = int(request.POST.get(f"bodega_{bodega.id}", 0))
+            nuevas_cantidades[bodega.id] = cantidad_nueva
+            total_nuevo += cantidad_nueva
 
-        # Validar que no se exceda el total disponible
-        if total_asignado > producto.cantidad_no_distribuida:
-            error = "La cantidad total asignada excede el stock disponible."
+        # 🔹 Validar que no exceda el stock total actual
+        if total_nuevo > stock_total:
+            error = f"La suma de las cantidades ({total_nuevo}) excede el stock total disponible ({stock_total})."
             return render(request, 'productos/asignar_producto.html', {
                 'producto': producto,
-                'bodegas': bodegas,
                 'inventario_bodegas': inventario_bodegas,
                 'error': error,
             })
 
-        # Actualizar el inventario en las bodegas
-        for bodega, cantidad in asignaciones.items():
-            if cantidad > 0:
-                inventario, created = producto.inventarios.get_or_create(bodega=bodega)
-                inventario.cantidad += cantidad
+        # ✅ Actualizar inventarios (SE REEMPLAZA, NO SE SUMA)
+        for bodega in bodegas:
+            cantidad = nuevas_cantidades[bodega.id]
+            inventario = inventarios_dict.get(bodega.id)
+
+            if inventario:
+                inventario.cantidad = cantidad
                 inventario.save()
+            else:
+                if cantidad > 0:
+                    producto.inventarios.create(bodega=bodega, cantidad=cantidad)
 
-        # Actualizar el total distribuido del producto
-        producto.cantidad_no_distribuida -= total_asignado  # Decrementar la cantidad no distribuida
-        producto.save()
-
-        # Mensaje de éxito
-        messages.success(request, "Asignación realizada correctamente.")
-        return HttpResponseRedirect(reverse('productos'))  # Redirigir a la vista de productos
+        messages.success(request, "Distribución de stock actualizada correctamente.")
+        return HttpResponseRedirect(reverse('productos'))
 
     return render(request, 'productos/asignar_producto.html', {
         'producto': producto,
-        'bodegas': bodegas,
-        'inventario_bodegas': inventario_bodegas,  # Pasar la lista de tuplas al template
+        'inventario_bodegas': inventario_bodegas,
+        'stock_total': stock_total,
     })
+
+
 
 
 
@@ -288,10 +296,6 @@ from django.contrib import messages
 # Vista para eliminar un producto
 def eliminar_producto(request, producto_id):
     producto = get_object_or_404(Producto, id=producto_id)
-    
-    # Eliminar la imagen del sistema de archivos si existe
-    if producto.imagen and producto.imagen.path:
-        producto.imagen.delete(save=False)
     
     # Eliminar el producto de la base de datos
     producto.delete()

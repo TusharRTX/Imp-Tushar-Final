@@ -24,7 +24,6 @@
             <th>Nombre</th>
             <th>Precio Costo</th>
             <th>Total</th>
-            <th>Disponible para Asignar</th>
             <th>Acciones</th>
         </tr>
     </thead>
@@ -34,8 +33,7 @@
             <td>{{ producto.codigo }}</td>
             <td>{{ producto.nombre }}</td>
             <td>{{ producto.precio_costo }}</td>
-            <td>{{ producto.cantidad_total }}</td>
-            <td>{{ producto.cantidad_no_distribuida }}</td>
+            <td>{{ producto.stock_total }}</td>
             <td>
                 <a href="{% url 'asignar_producto' producto.id %}" class="btn btn-primary btn-sm">Asignar</a>
                 <a href="{% url 'editar_producto' producto.id %}" class="btn btn-warning btn-sm">Editar</a>

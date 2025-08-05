@@ -7,25 +7,31 @@ class Bodega(models.Model):
         return self.nombre
 
 
+from django.db import models
+
+from django.db import models
+
 class Producto(models.Model):
     codigo = models.CharField(max_length=50, unique=True)
     nombre = models.CharField(max_length=200)
     precio_costo = models.DecimalField(max_digits=10, decimal_places=2)
-    cantidad_total = models.PositiveIntegerField(default=0)
-    cantidad_no_distribuida = models.PositiveIntegerField(default=0)
+    cantidad_total = models.PositiveIntegerField(default=0)  # Solo referencia inicial
 
     def save(self, *args, **kwargs):
-        if not self.pk or self.cantidad_no_distribuida == 0:
-            self.cantidad_no_distribuida = self.cantidad_total - self.distribuido_en_bodegas()
+        """Guardado simple, sin lógica de stock disponible."""
         super().save(*args, **kwargs)
 
+    def stock_total(self):
+        """Stock actual sumando todo el inventario en bodegas."""
+        return sum(inv.cantidad for inv in self.inventarios.all())
+
     def distribuido_en_bodegas(self):
-        if not self.pk:
-            return 0
-        return sum(inventario.cantidad for inventario in self.inventarios.all())
+        """Alias para compatibilidad, suma de inventarios."""
+        return self.stock_total()
 
     def __str__(self):
         return self.nombre
+
 
 
 

@@ -2,39 +2,47 @@
 
 {% block content %}
 <div class="container mt-5">
-    <h2>Asignar Producto: {{ producto.nombre }}</h2>
-    <h5>Cantidad disponible para asignar: {{ producto.cantidad_no_distribuida }}</h5>
+    <h2>Redistribuir Stock: {{ producto.nombre }}</h2>
+    <h5>Stock total disponible: {{ stock_total }}</h5>
+
     <form method="post">
         {% csrf_token %}
         {% if error %}
-            <div class="alert alert-danger">
-                {{ error }}
-            </div>
+            <div class="alert alert-danger">{{ error }}</div>
         {% endif %}
+
         <table class="table table-bordered">
             <thead>
                 <tr>
                     <th>Bodega</th>
-                    <th>Cantidad en Bodega</th>
-                    <th>Asignar Cantidad</th>
+                    <th>Cantidad actual</th>
+                    <th>Nueva cantidad</th>
                 </tr>
             </thead>
             <tbody>
                 {% for bodega, cantidad in inventario_bodegas %}
                 <tr>
                     <td>{{ bodega.nombre }}</td>
-                    <td>{{ cantidad }}</td>  <!-- Mostrar la cantidad en la bodega -->
+                    <td>{{ cantidad }}</td>
                     <td>
-                        <input type="number" name="bodega_{{ bodega.id }}" min="0" max="{{ producto.cantidad_no_distribuida }}" class="form-control">
+                        <input type="number" 
+                               name="bodega_{{ bodega.id }}" 
+                               min="0" 
+                               max="{{ stock_total }}" 
+                               value="{{ cantidad }}" 
+                               class="form-control">
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
-        <button type="submit" class="btn btn-success">Guardar Asignación</button>
+
+        <button type="submit" class="btn btn-success">Guardar Distribución</button>
     </form>
 </div>
 {% endblock %}
+
+
 
 
 
