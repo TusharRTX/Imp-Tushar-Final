@@ -101,12 +101,16 @@ def asignar_producto(request, producto_id):
             nuevas_cantidades[bodega.id] = cantidad_nueva
             total_nuevo += cantidad_nueva
 
-        # 🔹 Validar que no exceda el stock total actual
-        if total_nuevo > stock_total:
-            error = f"La suma de las cantidades ({total_nuevo}) excede el stock total disponible ({stock_total})."
+        # 🔹 Validar que el total no cambie
+        if total_nuevo != stock_total:
+            error = (
+                f"La suma de las cantidades ({total_nuevo}) debe ser exactamente "
+                f"igual al stock total disponible ({stock_total})."
+            )
             return render(request, 'productos/asignar_producto.html', {
                 'producto': producto,
                 'inventario_bodegas': inventario_bodegas,
+                'stock_total': stock_total,
                 'error': error,
             })
 
@@ -130,9 +134,6 @@ def asignar_producto(request, producto_id):
         'inventario_bodegas': inventario_bodegas,
         'stock_total': stock_total,
     })
-
-
-
 
 
 # Vista para crear bodegas
@@ -305,26 +306,32 @@ def eliminar_producto(request, producto_id):
 
 def editar_producto(request, producto_id):
     producto = get_object_or_404(Producto, id=producto_id)
-    inventarios = Inventario.objects.filter(producto=producto)
+    bodegas = Bodega.objects.all()
+    inventarios_dict = {inv.bodega.id: inv for inv in Inventario.objects.filter(producto=producto)}
 
     if request.method == 'POST':
-        # Actualizar los datos básicos del producto
+        # ✅ Actualizar datos básicos
         producto.codigo = request.POST['codigo']
         producto.nombre = request.POST['nombre']
-        producto.categoria = request.POST.get('categoria', '')
+        producto.precio_costo = request.POST['precio_costo']
+        producto.save()
 
-        if 'imagen' in request.FILES:
-            producto.imagen = request.FILES['imagen']
-
-        # Procesar los cambios en las cantidades por bodega
         total_nuevo = 0
-        for inventario in inventarios:
-            nueva_cantidad = int(request.POST.get(f"bodega_{inventario.bodega.id}", inventario.cantidad))
-            inventario.cantidad = nueva_cantidad
-            inventario.save()
+
+        # ✅ Procesar nuevas cantidades para cada bodega
+        for bodega in bodegas:
+            nueva_cantidad = int(request.POST.get(f"bodega_{bodega.id}", 0))
             total_nuevo += nueva_cantidad
 
-        # Actualizar el total del producto basado en las bodegas
+            inventario = inventarios_dict.get(bodega.id)
+            if inventario:
+                inventario.cantidad = nueva_cantidad
+                inventario.save()
+            else:
+                if nueva_cantidad > 0:
+                    Inventario.objects.create(producto=producto, bodega=bodega, cantidad=nueva_cantidad)
+
+        # ✅ Actualizar el total del producto
         producto.cantidad_total = total_nuevo
         producto.save()
 
@@ -333,8 +340,10 @@ def editar_producto(request, producto_id):
 
     return render(request, 'productos/editar_producto.html', {
         'producto': producto,
-        'inventarios': inventarios
+        'bodegas': bodegas,
+        'inventarios_dict': inventarios_dict
     })
+
 
 from django.conf import settings
 

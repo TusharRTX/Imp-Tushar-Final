@@ -24,7 +24,7 @@ class Producto(models.Model):
     def stock_total(self):
         """Stock actual sumando todo el inventario en bodegas."""
         return sum(inv.cantidad for inv in self.inventarios.all())
-
+    
     def distribuido_en_bodegas(self):
         """Alias para compatibilidad, suma de inventarios."""
         return self.stock_total()
