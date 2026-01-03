@@ -35,7 +35,8 @@
         <tr>
             <td>{{ venta.fecha_venta|date:"Y-m-d H:i" }}</td>
             <td>{{ venta.bodega.nombre }}</td>
-            <td>{{ venta.producto.nombre }}</td>
+            <td>{{ venta.producto_nombre }}</td>
+            <td>{{ venta.producto_codigo }}</td>
             <td>{{ venta.cantidad }}</td>
             <td>${{ venta.precio_costo|floatformat:2 }}</td>
             <td>${{ venta.total|floatformat:2 }}</td>

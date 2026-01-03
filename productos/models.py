@@ -43,26 +43,64 @@ class Inventario(models.Model):
 
 
 class Traslado(models.Model):
-    producto = models.ForeignKey(Producto, on_delete=models.CASCADE)
-    bodega_origen = models.ForeignKey(Bodega, related_name='traslados_origen', on_delete=models.CASCADE)
-    bodega_destino = models.ForeignKey(Bodega, related_name='traslados_destino', on_delete=models.CASCADE)
+    producto = models.ForeignKey(
+        Producto,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+
+    # snapshot (duplicado controlado)
+    producto_nombre = models.CharField(max_length=200, null=True, blank=True)
+    producto_codigo = models.CharField(max_length=50, null=True, blank=True)
+
+
+    bodega_origen = models.ForeignKey(
+        Bodega, related_name='traslados_origen', on_delete=models.CASCADE
+    )
+    bodega_destino = models.ForeignKey(
+        Bodega, related_name='traslados_destino', on_delete=models.CASCADE
+    )
+
     cantidad = models.PositiveIntegerField()
     precio_costo = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     fecha_traslado = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"Traslado {self.cantidad} unidades de {self.producto.nombre} de {self.bodega_origen.nombre} a {self.bodega_destino.nombre}"
+        return (
+            f"Traslado {self.cantidad} unidades de {self.producto_nombre} "
+            f"de {self.bodega_origen.nombre} a {self.bodega_destino.nombre}"
+        )
+
 
 class VentaBodega(models.Model):
-    producto = models.ForeignKey(Producto, on_delete=models.CASCADE)
+    producto = models.ForeignKey(
+        Producto,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+
+    # snapshot (duplicado controlado)
+    producto_nombre = models.CharField(max_length=200, null=True, blank=True)
+    producto_codigo = models.CharField(max_length=50, null=True, blank=True)
+
+
     bodega = models.ForeignKey(Bodega, on_delete=models.CASCADE)
     cantidad = models.PositiveIntegerField()
-    precio_costo = models.DecimalField(max_digits=10, decimal_places=2, default=0)  
+    precio_costo = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     fecha_venta = models.DateTimeField(auto_now_add=True)
 
     def total(self):
         return self.precio_costo * self.cantidad
 
     def __str__(self):
-        return f"{self.cantidad} unidades de {self.producto.nombre} vendidas desde {self.bodega.nombre} el {self.fecha_venta.strftime('%Y-%m-%d')}"
+        return (
+            f"{self.cantidad} unidades de {self.producto_nombre} "
+            f"vendidas desde {self.bodega.nombre} "
+            f"el {self.fecha_venta.strftime('%Y-%m-%d')}"
+        )
+
 

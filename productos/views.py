@@ -278,6 +278,8 @@ def realizar_traslado(request):
         # Registrar el traslado
         Traslado.objects.create(
             producto=producto,
+            producto_nombre=producto.nombre,
+            producto_codigo=producto.codigo,
             bodega_origen=bodega_origen,
             bodega_destino=bodega_destino,
             cantidad=cantidad,
@@ -476,7 +478,9 @@ def ventas_bodega(request):
 
                 # Registrar venta con precio_costo actual
                 VentaBodega.objects.create(
-                    producto=producto,
+                    producto=producto,  # FK sigue igual, puede quedar null si borras producto después
+                    producto_nombre=producto.nombre,
+                    producto_codigo=producto.codigo,
                     bodega=bodega,
                     cantidad=cantidad,
                     precio_costo=producto.precio_costo

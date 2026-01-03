@@ -1,8 +1,8 @@
 -- --------------------------------------------------------
 -- Host:                         127.0.0.1
--- Versión del servidor:         11.6.2-MariaDB - mariadb.org binary distribution
+-- Versión del servidor:         12.1.2-MariaDB - MariaDB Server
 -- SO del servidor:              Win64
--- HeidiSQL Versión:             12.8.0.6908
+-- HeidiSQL Versión:             12.14.0.7165
 -- --------------------------------------------------------
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
@@ -81,23 +81,23 @@ REPLACE INTO `auth_permission` (`id`, `name`, `content_type_id`, `codename`) VAL
 
 -- Volcando datos para la tabla test.django_admin_log: ~0 rows (aproximadamente)
 
--- Volcando datos para la tabla test.django_content_type: ~12 rows (aproximadamente)
+-- Volcando datos para la tabla test.django_content_type: ~13 rows (aproximadamente)
 REPLACE INTO `django_content_type` (`id`, `app_label`, `model`) VALUES
 	(1, 'admin', 'logentry'),
-	(3, 'auth', 'group'),
 	(2, 'auth', 'permission'),
+	(3, 'auth', 'group'),
 	(4, 'auth', 'user'),
 	(5, 'contenttypes', 'contenttype'),
-	(12, 'pdfs', 'categoria'),
-	(13, 'pdfs', 'producto'),
+	(6, 'sessions', 'session'),
 	(7, 'productos', 'bodega'),
-	(9, 'productos', 'inventario'),
 	(8, 'productos', 'producto'),
+	(9, 'productos', 'inventario'),
 	(10, 'productos', 'traslado'),
 	(11, 'productos', 'ventabodega'),
-	(6, 'sessions', 'session');
+	(12, 'pdfs', 'categoria'),
+	(13, 'pdfs', 'producto');
 
--- Volcando datos para la tabla test.django_migrations: ~24 rows (aproximadamente)
+-- Volcando datos para la tabla test.django_migrations: ~26 rows (aproximadamente)
 REPLACE INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES
 	(1, 'contenttypes', '0001_initial', '2024-12-09 18:55:18.152937'),
 	(2, 'auth', '0001_initial', '2024-12-09 18:55:18.578891'),
@@ -128,15 +128,51 @@ REPLACE INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES
 
 -- Volcando datos para la tabla test.django_session: ~0 rows (aproximadamente)
 
--- Volcando datos para la tabla test.pdfs_categoria: ~2 rows (aproximadamente)
+-- Volcando datos para la tabla test.pdfs_categoria: ~4 rows (aproximadamente)
 REPLACE INTO `pdfs_categoria` (`id`, `nombre`, `activa`) VALUES
-	(1, 'a', 1),
-	(2, 'elefantes', 1);
+	(1, 'fuente de agua', 1),
+	(2, 'budha', 1),
+	(3, 'buho', 1),
+	(4, 'portavela', 1);
 
--- Volcando datos para la tabla test.pdfs_producto: ~1 rows (aproximadamente)
+-- Volcando datos para la tabla test.pdfs_producto: ~36 rows (aproximadamente)
 REPLACE INTO `pdfs_producto` (`id`, `nombre`, `codigo`, `tamaño`, `imagen`, `activo`, `categoria_id`) VALUES
-	(1, 'tushar', 'tushar', 'tusharx', 'productos/Raj.jpg', 1, 1),
-	(2, 'a', 'a', 'a', 'productos/Rajesh_1.jpg', 1, 2);
+	(1, 'Olla Set completo', '12345', '10x15', 'productos/2_hPmGugK.png', 1, 1),
+	(2, 'Olla Set completo', '1234', '10x15', 'productos/2_hPmGugK.png', 1, 1),
+	(3, 'Olla Set completo', '1234', '10x15', 'productos/2_hPmGugK.png', 1, 1),
+	(4, 'Olla Set completo', '1234', '10x15', 'productos/2_hPmGugK.png', 1, 1),
+	(7, 'Test', '1234', '10x15', 'productos/19_wMHey32.png', 1, 2),
+	(8, 'Test', '1234', '10x15', 'productos/42.png', 1, 2),
+	(9, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(10, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(11, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(12, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(13, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(14, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(15, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(16, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(17, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(18, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(19, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(20, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(21, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(22, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(23, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(24, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(25, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(26, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(27, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(28, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(29, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(30, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(31, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(32, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(33, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(34, 'ABC', '1234', '10x15', 'productos/159.png', 1, 3),
+	(35, 'Rajesh', 'ABCD', '100x100', 'productos/3.png', 1, 2),
+	(36, 'Rajesh', 'ABCD', '100x100', 'productos/5.png', 1, 2),
+	(37, 'Olla Set completo', '1234', '10x15', 'productos/2_hPmGugK.png', 1, 1),
+	(38, 'test casa', 'test casa', 'test casa', 'productos/b93wcger7qn91.jpg', 1, 1);
 
 -- Volcando datos para la tabla test.productos_bodega: ~9 rows (aproximadamente)
 REPLACE INTO `productos_bodega` (`id`, `nombre`) VALUES
@@ -148,40 +184,35 @@ REPLACE INTO `productos_bodega` (`id`, `nombre`) VALUES
 	(7, 'ATB 2'),
 	(8, 'ATB 3'),
 	(9, 'ATB 3A'),
-	(10, 'ATB 4'),
-	(11, 'tushar');
+	(10, 'ATB 4');
 
--- Volcando datos para la tabla test.productos_inventario: ~9 rows (aproximadamente)
+-- Volcando datos para la tabla test.productos_inventario: ~6 rows (aproximadamente)
 REPLACE INTO `productos_inventario` (`id`, `cantidad`, `bodega_id`, `producto_id`) VALUES
-	(42, 2, 1, 19),
-	(43, 23, 2, 19),
-	(44, 24, 3, 19),
-	(45, 34, 1, 20),
+	(45, 33, 1, 20),
 	(46, 0, 2, 20),
-	(47, 58, 3, 20),
+	(47, 59, 3, 20),
 	(48, 0, 5, 20),
 	(49, 2, 6, 20),
-	(50, 1, 8, 20);
+	(50, 0, 8, 20);
 
--- Volcando datos para la tabla test.productos_producto: ~6 rows (aproximadamente)
+-- Volcando datos para la tabla test.productos_producto: ~4 rows (aproximadamente)
 REPLACE INTO `productos_producto` (`id`, `codigo`, `nombre`, `precio_costo`, `cantidad_total`) VALUES
-	(19, '2461', 'Bowl 3 pz', 10000.00, 50),
 	(20, 'PND 20', 'HOLA', 200.00, 100),
 	(21, 'P001', 'Producto 1', 800.00, 0),
 	(22, 'P002', 'Producto 2', 1800.00, 100),
-	(23, 'P003', 'Producto 3', 2700.00, 150),
-	(24, 'a', 'a', 1.00, 2);
+	(23, 'P003', 'Producto 3', 2700.00, 150);
 
--- Volcando datos para la tabla test.productos_traslado: ~3 rows (aproximadamente)
-REPLACE INTO `productos_traslado` (`id`, `cantidad`, `fecha_traslado`, `bodega_destino_id`, `bodega_origen_id`, `producto_id`, `precio_costo`) VALUES
-	(21, 1, '2025-08-02 20:46:55.552840', 6, 1, 20, 200.00),
-	(22, 1, '2025-08-04 20:55:11.272549', 8, 2, 20, 200.00),
-	(23, 33, '2025-08-04 20:55:37.153493', 1, 2, 20, 200.00);
+-- Volcando datos para la tabla test.productos_traslado: ~4 rows (aproximadamente)
+REPLACE INTO `productos_traslado` (`id`, `cantidad`, `fecha_traslado`, `bodega_destino_id`, `bodega_origen_id`, `producto_id`, `precio_costo`, `producto_codigo`, `producto_nombre`) VALUES
+	(21, 1, '2025-08-02 20:46:55.552840', 6, 1, 20, 200.00, NULL, NULL),
+	(22, 1, '2025-08-04 20:55:11.272549', 8, 2, 20, 200.00, NULL, NULL),
+	(23, 33, '2025-08-04 20:55:37.153493', 1, 2, 20, 200.00, NULL, NULL),
+	(24, 1, '2026-01-03 22:41:50.677594', 3, 1, 20, 200.00, 'PND 20', 'HOLA');
 
 -- Volcando datos para la tabla test.productos_ventabodega: ~2 rows (aproximadamente)
-REPLACE INTO `productos_ventabodega` (`id`, `cantidad`, `fecha_venta`, `bodega_id`, `producto_id`, `precio_costo`) VALUES
-	(1, 5, '2025-08-05 16:09:12.315212', 5, 20, 200.00),
-	(2, 1, '2025-08-05 16:17:45.003182', 2, 19, 10000.00);
+REPLACE INTO `productos_ventabodega` (`id`, `cantidad`, `fecha_venta`, `bodega_id`, `producto_id`, `precio_costo`, `producto_codigo`, `producto_nombre`) VALUES
+	(1, 5, '2025-08-05 16:09:12.315212', 5, 20, 200.00, 'b', 'a'),
+	(4, 1, '2026-01-03 22:44:07.798748', 8, 20, 200.00, 'PND 20', 'HOLA');
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;

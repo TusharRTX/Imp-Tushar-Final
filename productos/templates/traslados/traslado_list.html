@@ -33,7 +33,8 @@
     <tbody>
         {% for traslado in traslados %}
         <tr>
-            <td>{{ traslado.producto.nombre }}</td>
+            <td>{{ traslado.producto_nombre }}</td>
+            <td>{{ traslado.producto_codigo }}</td>
             <td>{{ traslado.bodega_origen.nombre }}</td>
             <td>{{ traslado.bodega_destino.nombre }}</td>
             <td>{{ traslado.cantidad }}</td>
