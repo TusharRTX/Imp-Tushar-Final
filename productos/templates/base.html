@@ -1,68 +1,150 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Inventario{% endblock %}</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+          rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #f4f6f9;
+        }
+
+        /* NAVBAR */
+        .navbar {
+            background-color: #0b2d5c;
+        }
+
+        .navbar-brand {
+            color: #fff;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+        }
+
+        .navbar-brand img {
+            height: 40px;
+            margin-right: 10px;
+        }
+
+        .nav-link {
+            color: #dce6f5 !important;
+            font-weight: 500;
+        }
+
+        .nav-link:hover {
+            color: #ffffff !important;
+        }
+
+        .home-btn {
+            color: #ffffff;
+            font-size: 1rem;
+            font-weight: 500;
+            margin-right: 20px;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+        }
+
+        .home-btn:hover {
+            color: #dce6f5;
+        }
+
+        /* CONTENT */
+        .content-box {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+        }
+
+        footer {
+            color: #6c757d;
+        }
+    </style>
 </head>
 <body>
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="{% url 'lista_productos' %}">Inventario</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'lista_productos' %}">Productos</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'crear_producto' %}">Crear Producto</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'lista_bodegas' %}">Bodegas</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'crear_bodega' %}">Crear Bodega</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'realizar_traslado' %}">Realizar Traslado</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'traslado_list' %}">Lista Traslados</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'ventas_bodega' %}">Ventas Bodega</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'logs_ventas_bodega' %}">Logs Venta Bodega</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'admin:index' %}">Administrador</a>
-                    </li>
-                </ul>
-            </div>
+
+<!-- NAVBAR -->
+<nav class="navbar navbar-expand-lg">
+    <div class="container-fluid">
+
+        <!-- HOME -->
+        <a href="/" class="home-btn">
+            <i class="bi bi-house-fill me-2"></i>
+            Home
+        </a>
+
+        <!-- LOGO -->
+        <a class="navbar-brand" href="{% url 'lista_productos' %}">
+            <img src="https://media.discordapp.net/attachments/443725780191543307/1456773163458498631/unnamed_2.png?ex=6959953b&is=695843bb&hm=276479089029ca3eaf08433317f047e6faaa36496ec0cffdf985a5dbf5424677&=&format=webp&quality=lossless">
+            Importadora Tushar
+        </a>
+
+        <button class="navbar-toggler" type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#navbarNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <!-- LINKS INVENTARIO -->
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto">
+
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'lista_productos' %}">Productos</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'crear_producto' %}">Crear Producto</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'lista_bodegas' %}">Bodegas</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'crear_bodega' %}">Crear Bodega</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'realizar_traslado' %}">Realizar Traslado</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'traslado_list' %}">Lista Traslados</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'ventas_bodega' %}">Ventas Bodega</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'logs_ventas_bodega' %}">Logs Venta Bodega</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'admin:index' %}">Administrador</a>
+                </li>
+
+            </ul>
         </div>
-    </nav>
-    
-
-    <!-- Main Content -->
-    <div class="container mt-4">
-        {% block content %}
-        <!-- Aquí se inyectará el contenido de cada página -->
-        {% endblock %}
     </div>
+</nav>
 
-    <!-- Footer -->
-    <footer class="text-center mt-4">
-        <p>&copy; 2024 - Sistema de Inventario</p>
-    </footer>
+<!-- CONTENIDO -->
+<div class="container mt-4">
+    <div class="content-box">
+        {% block content %}{% endblock %}
+    </div>
+</div>
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- FOOTER -->
+<footer class="text-center mt-4 mb-3">
+    <p>&copy; 2024 - Sistema de Inventario</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 {% block extra_js %}{% endblock %}
+
 </body>
 </html>
+
