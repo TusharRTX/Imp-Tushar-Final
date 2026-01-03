@@ -15,7 +15,7 @@ class Producto(models.Model):
     codigo = models.CharField(max_length=50, unique=True)
     nombre = models.CharField(max_length=200)
     precio_costo = models.DecimalField(max_digits=10, decimal_places=2)
-    cantidad_total = models.PositiveIntegerField(default=0)  # Solo referencia inicial
+    cantidad_total = models.PositiveIntegerField(default=0)  
 
     def save(self, *args, **kwargs):
         """Guardado simple, sin lógica de stock disponible."""
@@ -31,10 +31,6 @@ class Producto(models.Model):
 
     def __str__(self):
         return self.nombre
-
-
-
-
 
 
 class Inventario(models.Model):
@@ -61,7 +57,7 @@ class VentaBodega(models.Model):
     producto = models.ForeignKey(Producto, on_delete=models.CASCADE)
     bodega = models.ForeignKey(Bodega, on_delete=models.CASCADE)
     cantidad = models.PositiveIntegerField()
-    precio_costo = models.DecimalField(max_digits=10, decimal_places=2, default=0)  # 👈 Añadir este campo
+    precio_costo = models.DecimalField(max_digits=10, decimal_places=2, default=0)  
     fecha_venta = models.DateTimeField(auto_now_add=True)
 
     def total(self):

@@ -21,6 +21,11 @@ from django.contrib import messages
 from .forms import ProductoForm
 from .models import Producto
 import pandas as pd
+import pandas as pd
+from django.shortcuts import redirect
+from django.contrib import messages
+from django.db import transaction
+from .models import Producto, Bodega, Inventario
 
 
 def lista_productos(request):
@@ -50,26 +55,86 @@ def crear_producto(request):
         form = ProductoForm()
     return render(request, 'productos/crear_producto.html', {'form': form})
 
+# def cargar_productos(request):
+#     if request.method == 'POST':
+#         archivo_excel = request.FILES.get('archivo_excel')
+#         if archivo_excel:
+#             try:
+#                 df = pd.read_excel(archivo_excel)
+#                 for _, row in df.iterrows():
+#                     Producto.objects.create(
+#                         codigo=row['codigo'],
+#                         nombre=row['nombre'],
+#                         precio_costo=row['precio_costo'],
+#                         cantidad_total=row['cantidad_total']
+#                     )
+#                 messages.success(request, "Productos cargados exitosamente.")
+#                 return redirect('lista_productos')
+#             except Exception as e:
+#                 messages.error(request, f"Error al cargar productos: {e}")
+#                 return redirect('crear_producto')
+#     return redirect('crear_producto')
+
+@transaction.atomic
 def cargar_productos(request):
     if request.method == 'POST':
         archivo_excel = request.FILES.get('archivo_excel')
-        if archivo_excel:
-            try:
-                df = pd.read_excel(archivo_excel)
-                for _, row in df.iterrows():
-                    Producto.objects.create(
-                        codigo=row['codigo'],
-                        nombre=row['nombre'],
-                        precio_costo=row['precio_costo'],
-                        cantidad_total=row['cantidad_total']
-                    )
-                messages.success(request, "Productos cargados exitosamente.")
-                return redirect('lista_productos')
-            except Exception as e:
-                messages.error(request, f"Error al cargar productos: {e}")
-                return redirect('crear_producto')
-    return redirect('crear_producto')
 
+        if not archivo_excel:
+            messages.error(request, "No se seleccionó ningún archivo.")
+            return redirect('crear_producto')
+
+        try:
+            df = pd.read_excel(archivo_excel)
+            bodegas = Bodega.objects.all()
+
+            for _, row in df.iterrows():
+                # 1️⃣ Producto: crear o actualizar
+                producto, creado = Producto.objects.get_or_create(
+                    codigo=row['codigo'],
+                    defaults={
+                        'nombre': row['nombre'],
+                        'precio_costo': row['precio_costo'],
+                        'cantidad_total': row.get('cantidad_total', 0)
+                    }
+                )
+
+                # Si ya existía → actualizar datos base
+                if not creado:
+                    producto.nombre = row['nombre']
+                    producto.precio_costo = row['precio_costo']
+                    producto.save()
+
+                # 2️⃣ Inventarios por bodega
+                for bodega in bodegas:
+                    if bodega.nombre in df.columns:
+                        cantidad = row[bodega.nombre]
+
+                        if pd.isna(cantidad):
+                            cantidad = 0
+
+                        inventario, _ = Inventario.objects.get_or_create(
+                            producto=producto,
+                            bodega=bodega,
+                            defaults={'cantidad': int(cantidad)}
+                        )
+
+                        # Si ya existía → actualizar cantidad
+                        inventario.cantidad = int(cantidad)
+                        inventario.save()
+
+                # 3️⃣ Recalcular cantidad total (opcional pero recomendado)
+                producto.cantidad_total = producto.stock_total()
+                producto.save()
+
+            messages.success(request, "Productos e inventarios cargados correctamente.")
+            return redirect('lista_productos')
+
+        except Exception as e:
+            messages.error(request, f"Error al cargar productos: {e}")
+            return redirect('crear_producto')
+
+    return redirect('crear_producto')
 
 from django.shortcuts import get_object_or_404, render
 from django.http import HttpResponseRedirect
@@ -375,7 +440,14 @@ from django.utils.timezone import localtime
 
 def ventas_bodega(request):
     bodegas = Bodega.objects.exclude(nombre__iexact="Local")
-    productos = list(Producto.objects.values('id', 'nombre', 'codigo'))
+    inventarios = Inventario.objects.select_related('producto').values(
+    'producto__id',
+    'producto__nombre',
+    'producto__codigo',
+    'bodega_id',
+    'cantidad'
+).filter(cantidad__gt=0)
+
 
     if request.method == "POST":
         bodega_id = request.POST.get("bodega_id")
@@ -424,7 +496,8 @@ def ventas_bodega(request):
 
     return render(request, 'ventas/ventas_bodega.html', {
         'bodegas': bodegas,
-        'productos': productos,
+        'productos': list(inventarios),
+
     })
 
 

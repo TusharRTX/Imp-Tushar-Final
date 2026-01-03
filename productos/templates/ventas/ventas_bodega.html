@@ -58,9 +58,19 @@
         const resultadosDiv = document.getElementById("resultados_busqueda");
         resultadosDiv.innerHTML = "";
 
+        const bodegaSeleccionada = document.getElementById("bodega_id").value;
+
+        if (!bodegaSeleccionada) {
+            resultadosDiv.innerHTML = "<p>Selecciona una bodega primero.</p>";
+            return;
+        }
+
         const resultados = productos.filter(p =>
-            p.nombre.toLowerCase().includes(query) || p.codigo.toLowerCase().includes(query)
+            p.bodega_id == bodegaSeleccionada &&
+            (p.producto__nombre.toLowerCase().includes(query) ||
+            p.producto__codigo.toLowerCase().includes(query))
         );
+
 
         if (resultados.length === 0) {
             resultadosDiv.innerHTML = "<p>No se encontraron productos.</p>";
@@ -69,21 +79,30 @@
                 const div = document.createElement("div");
                 div.className = "mb-2";
                 div.innerHTML = `
-                    <strong>${p.nombre}</strong> (Código: ${p.codigo})
-                    <input type="number" id="cantidad_${p.id}" min="1" placeholder="Cantidad" style="width:100px; margin-left:10px;">
-                    <button type="button" class="btn btn-sm btn-primary ms-2" onclick="agregarProducto(${p.id}, '${p.nombre}')">Agregar</button>
+                    <strong>${p.producto__nombre}</strong> (Código: ${p.producto__codigo})
+                    <span class="badge bg-secondary ms-2">Stock: ${p.cantidad}</span>
+                    <input type="number" id="cantidad_${p.producto__id}" min="1" max="${p.cantidad}"
+                        placeholder="Cantidad" style="width:100px; margin-left:10px;">
+                    <button type="button" class="btn btn-sm btn-primary ms-2"
+                            onclick="agregarProducto(${p.producto__id}, '${p.producto__nombre}', ${p.cantidad})">
+                        Agregar
+                    </button>
                 `;
                 resultadosDiv.appendChild(div);
             });
         }
     });
 
-    function agregarProducto(id, nombre) {
+    function agregarProducto(id, nombre, stockDisponible) {
         const cantidadInput = document.getElementById(`cantidad_${id}`);
         const cantidad = parseInt(cantidadInput.value);
 
         if (!cantidad || cantidad < 1) {
             alert("Cantidad inválida");
+            return;
+        }
+        if (cantidad > stockDisponible) {
+            alert("Stock insuficiente en esta bodega");
             return;
         }
 

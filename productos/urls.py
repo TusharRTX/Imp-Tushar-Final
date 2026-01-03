@@ -10,7 +10,6 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    # Rutas para productos
     path('', views.lista_productos, name='lista_productos'),  # Vista para listar productos
     path('', views.lista_productos, name='productos'),  # Aquí el nombre debe coincidir con el usado en reverse
     path('crear/', views.crear_producto, name='crear_producto'),  # Vista para crear un nuevo producto

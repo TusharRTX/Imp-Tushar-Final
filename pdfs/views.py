@@ -18,7 +18,7 @@ def preview_pdf(request):
         activa=True
     ).prefetch_related('producto_set')
 
-    # 🔥 Construir URLs absolutas de imágenes
+
     for categoria in categorias:
         for producto in categoria.producto_set.all():
             if producto.imagen:
