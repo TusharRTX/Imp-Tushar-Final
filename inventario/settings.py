@@ -44,7 +44,8 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',  # Para la API REST
     'corsheaders',  # Para CORS
-    'productos',  # Tu aplicación de productos
+    'productos', 
+    'pdfs',  # Tu aplicación de productos
 ]
 
 
@@ -70,7 +71,7 @@ ROOT_URLCONF = 'inventario.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [

@@ -23,6 +23,7 @@ from django.conf.urls.static import static
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('productos/', include('productos.urls')),
+    path('', include('pdfs.urls')),
 ]
 
 # Configuración para servir archivos multimedia en modo DEBUG
