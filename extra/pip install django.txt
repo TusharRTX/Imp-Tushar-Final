@@ -4,6 +4,7 @@ pip install mysqlclient  # Asegúrate de tener MySQL o MariaDB configurado
 pip install pillow  # Para manejar imágenes
 pip install pandas openpyxl
 pip install pandas
+pip install django-cors-headers
 
 python manage.py makemigrations
 python manage.py migrate

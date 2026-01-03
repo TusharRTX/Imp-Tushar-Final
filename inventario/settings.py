@@ -95,7 +95,8 @@ DATABASES = {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': 'test',  # Cambia por el nombre de tu base de datos
         'USER': 'root',  # El nombre de usuario
-        'PASSWORD': 't26341194m',  # La contraseña de la base de datos
+        # 'PASSWORD': 't26341194m',
+        'PASSWORD': '',  # La contraseña de la base de datos
         'HOST': 'localhost',
         'PORT': '3306',  # El puerto por defecto de MySQL
     }
