@@ -13,6 +13,7 @@
 
 <div class="row g-4">
 
+    <!-- Crear producto -->
     <div class="col-md-4">
         <div class="card h-100 text-center shadow-sm">
             <div class="card-body">
@@ -28,6 +29,7 @@
         </div>
     </div>
 
+    <!-- Categorías -->
     <div class="col-md-4">
         <div class="card h-100 text-center shadow-sm">
             <div class="card-body">
@@ -36,13 +38,20 @@
                 <p class="card-text">
                     Revisa y administra los productos organizados por categoría.
                 </p>
-                <a href="/categorias/" class="btn btn-secondary btn-lg w-100">
-                    Ver categorías
-                </a>
+
+                <div class="d-grid gap-2">
+                    <a href="/categoriasadmin/" class="btn btn-secondary btn-lg">
+                        Crear categoría
+                    </a>
+                    <a href="/categorias/" class="btn btn-outline-secondary btn-lg">
+                        Ver categorías
+                    </a>
+                </div>
             </div>
         </div>
     </div>
 
+    <!-- Catálogo -->
     <div class="col-md-4">
         <div class="card h-100 text-center shadow-sm">
             <div class="card-body">
@@ -61,3 +70,4 @@
 </div>
 
 {% endblock %}
+

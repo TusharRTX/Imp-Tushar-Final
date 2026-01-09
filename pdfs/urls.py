@@ -9,6 +9,8 @@ urlpatterns = [
     path('editar2/<int:id>/', views.editar_producto2, name='editar_producto2'),
     path('eliminar2/<int:id>/', views.eliminar_producto2, name='eliminar_producto2'),
     path('catalogo/', views.catalogo, name='catalogo'),
+    path("categoriasadmin/", views.categorias_list, name="categorias_list"),
+    path("categorias/eliminar/<int:categoria_id>/", views.eliminar_categoria, name="eliminar_categoria"),
 
     # PDF
     path('catalogo/pdf/', views.preview_pdf, name='preview_pdf'),

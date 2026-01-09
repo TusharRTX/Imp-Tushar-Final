@@ -97,3 +97,24 @@ def productos_categoria(request, id):
 def catalogo(request):
     categorias = Categoria.objects.filter(activa=True)
     return render(request, 'catalogo.html', {'categorias': categorias})
+
+
+def categorias_list(request):
+    categorias = Categoria.objects.all()
+
+    if request.method == "POST":
+        nombre = request.POST.get("nombre")
+        if nombre:
+            Categoria.objects.create(nombre=nombre)
+
+        return redirect("categorias_list")
+
+    return render(request, "categoriasadmin.html", {
+        "categorias": categorias
+    })
+
+
+def eliminar_categoria(request, categoria_id):
+    categoria = get_object_or_404(Categoria, id=categoria_id)
+    categoria.delete()
+    return redirect("categorias_list")
