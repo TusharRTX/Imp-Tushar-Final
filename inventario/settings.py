@@ -90,18 +90,30 @@ WSGI_APPLICATION = 'inventario.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.mysql',
+#         'NAME': 'test',  # Cambia por el nombre de tu base de datos
+#         'USER': 'root',  # El nombre de usuario
+#         'PASSWORD': 't26341194m',
+#         'HOST': 'localhost',
+#         'PORT': '3306',  # El puerto por defecto de MySQL
+#     }
+# }
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'test',  # Cambia por el nombre de tu base de datos
-        'USER': 'root',  # El nombre de usuario
-        # 'PASSWORD': 't26341194m',
-        'PASSWORD': '',  # La contraseña de la base de datos
-        'HOST': 'localhost',
-        'PORT': '3306',  # El puerto por defecto de MySQL
+        'NAME': 'importadoratushar',
+        'USER': 'admin',
+        'PASSWORD': 'Tushargamer200_',
+        'HOST': 'importadoratushar.chi0m8q24kwh.us-east-2.rds.amazonaws.com',
+        'PORT': '3306',
+        'OPTIONS': {
+            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+        }
     }
 }
-
 
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators

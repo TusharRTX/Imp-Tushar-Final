@@ -118,3 +118,61 @@ def eliminar_categoria(request, categoria_id):
     categoria = get_object_or_404(Categoria, id=categoria_id)
     categoria.delete()
     return redirect("categorias_list")
+
+
+
+from django.shortcuts import render
+from django.http import JsonResponse
+from PIL import Image
+import os
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+INPUT_FOLDER = os.path.join(BASE_DIR, "input")
+OUTPUT_FOLDER = os.path.join(BASE_DIR, "output")
+
+def cargar_imagenes(request):
+    if request.method == "POST":
+        os.makedirs(INPUT_FOLDER, exist_ok=True)
+        os.makedirs(OUTPUT_FOLDER, exist_ok=True)
+
+        for file in request.FILES.getlist("imagenes"):
+            input_path = os.path.join(INPUT_FOLDER, file.name)
+
+            with open(input_path, "wb+") as destination:
+                for chunk in file.chunks():
+                    destination.write(chunk)
+
+        canvas_size = (1024, 1024)
+        scale_factor = 0.7
+
+        for filename in os.listdir(INPUT_FOLDER):
+            if filename.lower().endswith(".png"):
+                image_path = os.path.join(INPUT_FOLDER, filename)
+                image = Image.open(image_path).convert("RGBA")
+
+                max_width = int(canvas_size[0] * scale_factor)
+                max_height = int(canvas_size[1] * scale_factor)
+
+                ratio = min(max_width / image.width, max_height / image.height)
+                new_size = (int(image.width * ratio), int(image.height * ratio))
+                resized_image = image.resize(new_size, Image.Resampling.LANCZOS)
+
+                canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+                pos = (
+                    (canvas_size[0] - new_size[0]) // 2,
+                    (canvas_size[1] - new_size[1]) // 2,
+                )
+
+                canvas.paste(resized_image, pos, resized_image)
+                canvas.save(os.path.join(OUTPUT_FOLDER, filename))
+
+        return JsonResponse({"ok": True})
+
+    return render(request, "cargar_imagenes.html")
+
+
+def abrir_carpeta_output(request):
+    os.startfile(OUTPUT_FOLDER)
+    return JsonResponse({"ok": True})
+
