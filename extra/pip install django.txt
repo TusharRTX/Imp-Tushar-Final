@@ -4,6 +4,7 @@ pip install mysqlclient
 pip install pillow  
 pip install pandas openpyxl
 pip install pandas
+pip install weasyprint
 pip install django-cors-headers
 pip install xhtml2pdf
 
