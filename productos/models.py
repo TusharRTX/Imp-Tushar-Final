@@ -12,21 +12,21 @@ from django.db import models
 from django.db import models
 
 class Producto(models.Model):
-    codigo = models.CharField(max_length=50, unique=True)
-    nombre = models.CharField(max_length=200)
-    precio_costo = models.DecimalField(max_digits=10, decimal_places=2)
-    cantidad_total = models.PositiveIntegerField(default=0)  
+    codigo = models.CharField(max_length=50, unique=True)  # interno (SKU)
+    codigo_barra = models.CharField(max_length=50, unique=True, null=True, blank=True)
 
-    def save(self, *args, **kwargs):
-        """Guardado simple, sin lógica de stock disponible."""
-        super().save(*args, **kwargs)
+    nombre = models.CharField(max_length=200)
+
+    precio_costo = models.DecimalField(max_digits=10, decimal_places=2)
+    precio_detalle = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    precio_mayor = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+
+    cantidad_total = models.PositiveIntegerField(default=0)
 
     def stock_total(self):
-        """Stock actual sumando todo el inventario en bodegas."""
         return sum(inv.cantidad for inv in self.inventarios.all())
-    
+
     def distribuido_en_bodegas(self):
-        """Alias para compatibilidad, suma de inventarios."""
         return self.stock_total()
 
     def __str__(self):
@@ -103,4 +103,55 @@ class VentaBodega(models.Model):
             f"el {self.fecha_venta.strftime('%Y-%m-%d')}"
         )
 
+from django.db import models
+
+from decimal import Decimal
+
+class VentaLocal(models.Model):
+
+    TIPOS_PAGO = [
+        ('efectivo_boleta', 'Efectivo Boleta'),
+        ('tarjeta', 'Tarjeta'),
+        ('efectivo_sin_boleta', 'Efectivo Sin Boleta'),
+        ('factura_tarjeta', 'Factura Tarjeta'),
+        ('factura_efectivo', 'Factura Efectivo'),
+        ('transferencia', 'Transferencia'),
+    ]
+
+    fecha = models.DateTimeField(auto_now_add=True, db_index=True)
+    total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    tipo_pago = models.CharField(
+        max_length=30,
+        choices=TIPOS_PAGO,
+        default='efectivo_boleta'
+    )
+
+    def __str__(self):
+        return f"Venta #{self.id} - ${self.total} - {self.get_tipo_pago_display()}"
+
+    def calcular_total(self):
+        return sum(d.subtotal() for d in self.detalles.all())
+
+    def folio(self):
+        return f"V-{self.fecha.strftime('%Y%m%d')}-{self.id}"
+
+    class Meta:
+        ordering = ['-fecha']
+
+
+class VentaLocalDetalle(models.Model):
+    venta = models.ForeignKey(VentaLocal, related_name='detalles', on_delete=models.CASCADE)
+
+    producto = models.ForeignKey(Producto, on_delete=models.SET_NULL, null=True, blank=True)
+
+    producto_nombre = models.CharField(max_length=200)
+    producto_codigo = models.CharField(max_length=50)
+    producto_codigo_barra = models.CharField(max_length=100, null=True, blank=True)
+
+    cantidad = models.PositiveIntegerField()
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def subtotal(self):
+        return Decimal(self.cantidad) * self.precio_unitario
 

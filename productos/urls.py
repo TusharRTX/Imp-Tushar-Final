@@ -15,6 +15,7 @@ urlpatterns = [
     path('crear/', views.crear_producto, name='crear_producto'),  # Vista para crear un nuevo producto
     path('cargar_productos/', views.cargar_productos, name='cargar_productos'),
     path('<int:producto_id>/asignar/', views.asignar_producto, name='asignar_producto'),  # Asignar producto a bodegas
+    path('ventas-local/', views.ventas_local, name='ventas_local'),
 
     # Rutas para bodegas
     path('bodegas/', views.lista_bodegas, name='lista_bodegas'),  # Vista para listar bodegas
@@ -33,6 +34,7 @@ urlpatterns = [
 
     path('ventas/bodega/', views.ventas_bodega, name='ventas_bodega'),
     path('ventas/bodega/logs/', views.logs_ventas_bodega, name='logs_ventas_bodega'),
+
 
 
 

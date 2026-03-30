@@ -2,7 +2,7 @@ from pyexpat.errors import messages
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
-from .models import Producto, Bodega, Inventario, Traslado
+from .models import Producto, Bodega, Inventario, Traslado, VentaLocal, VentaLocalDetalle
 from .forms import ProductoForm
 from django.contrib import messages
 from django import template
@@ -33,7 +33,9 @@ def lista_productos(request):
     if query:
         # Filtrar productos por coincidencia en código o nombre (insensible a mayúsculas)
         productos = Producto.objects.filter(
-            Q(nombre__icontains=query) | Q(codigo__icontains=query)
+            Q(nombre__icontains=query) |
+            Q(codigo__icontains=query) |
+            Q(codigo_barra__icontains=query)
         )
     else:
         productos = Producto.objects.all()  # Si no hay búsqueda, mostrar todos los productos
@@ -95,6 +97,9 @@ def cargar_productos(request):
                     defaults={
                         'nombre': row['nombre'],
                         'precio_costo': row['precio_costo'],
+                        'precio_detalle': row.get('precio_detalle', 0),
+                        'precio_mayor': row.get('precio_mayor', 0),
+                        'codigo_barra': str(row.get('codigo_barra')).strip() if not pd.isna(row.get('codigo_barra')) else None,
                         'cantidad_total': row.get('cantidad_total', 0)
                     }
                 )
@@ -103,6 +108,13 @@ def cargar_productos(request):
                 if not creado:
                     producto.nombre = row['nombre']
                     producto.precio_costo = row['precio_costo']
+                    producto.precio_detalle = row.get('precio_detalle', producto.precio_detalle)
+                    producto.precio_mayor = row.get('precio_mayor', producto.precio_mayor)
+
+                    codigo_barra = row.get('codigo_barra')
+                    if not pd.isna(codigo_barra):
+                        producto.codigo_barra = str(codigo_barra).strip()
+
                     producto.save()
 
                 # 2️⃣ Inventarios por bodega
@@ -280,6 +292,7 @@ def realizar_traslado(request):
             producto=producto,
             producto_nombre=producto.nombre,
             producto_codigo=producto.codigo,
+            producto_codigo_barra=producto.codigo_barra,
             bodega_origen=bodega_origen,
             bodega_destino=bodega_destino,
             cantidad=cantidad,
@@ -381,6 +394,11 @@ def editar_producto(request, producto_id):
         producto.codigo = request.POST['codigo']
         producto.nombre = request.POST['nombre']
         producto.precio_costo = request.POST['precio_costo']
+
+        producto.precio_detalle = request.POST.get('precio_detalle') or None
+        producto.precio_mayor = request.POST.get('precio_mayor') or None
+        producto.codigo_barra = request.POST.get('codigo_barra') or None
+
         producto.save()
 
         total_nuevo = 0
@@ -447,6 +465,7 @@ def ventas_bodega(request):
     'producto__nombre',
     'producto__codigo',
     'bodega_id',
+    'producto__codigo_barra',
     'cantidad'
 ).filter(cantidad__gt=0)
 
@@ -521,10 +540,138 @@ def logs_ventas_bodega(request):
         'total_general': total_general,
     })
 
+from django.db import transaction
+import json
 
+from django.db import transaction
+from django.shortcuts import render, redirect
+from django.contrib import messages
+import json
 
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.db import transaction
+from django.db.models import Max
+import json
 
+from django.db import transaction
+from django.db.models import Max
+import json
 
+from django.db import transaction
+from django.db.models import Max
+import json
+
+@transaction.atomic
+def ventas_local(request):
+    bodega_local = Bodega.objects.get(nombre__iexact="Local")
+
+    inventarios_qs = Inventario.objects.select_related('producto').values(
+        'producto__id',
+        'producto__nombre',
+        'producto__codigo',
+        'producto__codigo_barra',
+        'producto__precio_detalle',
+        'producto__precio_mayor',
+        'cantidad'
+    ).filter(
+        bodega=bodega_local,
+        cantidad__gt=0
+    )
+
+    # 🔥 CONVERTIR DECIMAL → FLOAT
+    inventarios = []
+    for p in inventarios_qs:
+        inventarios.append({
+            "producto__id": p["producto__id"],
+            "producto__nombre": p["producto__nombre"],
+            "producto__codigo": p["producto__codigo"],
+            "producto__codigo_barra": p["producto__codigo_barra"],
+            "producto__precio_detalle": float(p["producto__precio_detalle"] or 0),
+            "producto__precio_mayor": float(p["producto__precio_mayor"] or 0),
+            "cantidad": p["cantidad"],
+        })
+
+    # 🔥 ID dinámico
+    last_id = VentaLocal.objects.aggregate(Max('id'))['id__max']
+    siguiente_id = (last_id or 0) + 1
+
+    if request.method == "POST":
+        productos_json = request.POST.get("productos_json")
+        tipo_pago = request.POST.get("tipo_pago", "efectivo_boleta")
+
+        try:
+            productos_data = json.loads(productos_json)
+        except:
+            messages.error(request, "Error en productos")
+            return redirect('ventas_local')
+
+        if not productos_data:
+            messages.error(request, "No hay productos en la venta")
+            return redirect('ventas_local')
+
+        venta = VentaLocal.objects.create(
+            tipo_pago=tipo_pago,
+            total=0
+        )
+
+        total = 0
+
+        try:
+            for item in productos_data:
+                producto = Producto.objects.get(id=item["id"])
+                cantidad = int(item["cantidad"])
+                precio = float(item["precio"])
+
+                if cantidad <= 0:
+                    raise Exception(f"Cantidad inválida para {producto.nombre}")
+
+                inventario = Inventario.objects.filter(
+                    producto=producto,
+                    bodega=bodega_local
+                ).first()
+
+                if not inventario or inventario.cantidad < cantidad:
+                    raise Exception(f"Sin stock para {producto.nombre}")
+
+                # descontar stock
+                inventario.cantidad -= cantidad
+                inventario.save()
+
+                # guardar detalle
+                VentaLocalDetalle.objects.create(
+                    venta=venta,
+                    producto=producto,
+                    producto_nombre=producto.nombre,
+                    producto_codigo=producto.codigo,
+                    producto_codigo_barra=producto.codigo_barra,
+                    cantidad=cantidad,
+                    precio_unitario=precio
+                )
+
+                total += cantidad * precio
+
+            venta.total = total
+            venta.save()
+
+            messages.success(request, f"Venta #{venta.id} realizada correctamente")
+            return redirect('logs_ventas_local')
+
+        except Exception as e:
+            messages.error(request, str(e))
+            return redirect('ventas_local')
+
+    return render(request, 'ventas/ventas_local.html', {
+        'productos_json': json.dumps(inventarios),
+        'venta_id': siguiente_id
+    })
+
+def logs_ventas_local(request):
+    ventas = VentaLocal.objects.all().order_by('-fecha')
+
+    return render(request, 'ventas/logs_ventas_local.html', {
+        'ventas': ventas
+    })
 
 
 

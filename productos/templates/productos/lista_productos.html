@@ -6,7 +6,7 @@
 
 <form method="GET" action="{% url 'lista_productos' %}" class="mb-3">
     <div class="input-group">
-        <input type="text" name="q" class="form-control" placeholder="Buscar por código o nombre..." value="{{ request.GET.q }}">
+        <input type="text" name="q" class="form-control" placeholder="Buscar por código, nombre o código de barra..." value="{{ request.GET.q }}">
         <button class="btn btn-primary" type="submit">Buscar</button>
     </div>
 </form>
@@ -17,8 +17,11 @@
     <thead>
         <tr>
             <th>Código</th>
+            <th>Código Barra</th>
             <th>Nombre</th>
             <th>Precio Costo</th>
+            <th>Precio Detalle</th>
+            <th>Precio Mayor</th>
             <th>Stock Total</th>
             <th>Acciones</th>
         </tr>
@@ -27,9 +30,12 @@
         {% for producto in productos %}
         <tr>
             <td>{{ producto.codigo }}</td>
+            <td>{{ producto.codigo_barra|default:"-" }}</td>
             <td>{{ producto.nombre }}</td>
             <td>{{ producto.precio_costo }}</td>
-            <td>{{ producto.stock_total }}</td>  <!-- 🔹 usa método -->
+            <td>{{ producto.precio_detalle|default:"-" }}</td>
+            <td>{{ producto.precio_mayor|default:"-" }}</td>
+            <td>{{ producto.stock_total }}</td>
             <td>
                 <a href="{% url 'asignar_producto' producto.id %}" class="btn btn-primary btn-sm">Redistribuir</a>
                 <a href="{% url 'editar_producto' producto.id %}" class="btn btn-warning btn-sm">Editar</a>

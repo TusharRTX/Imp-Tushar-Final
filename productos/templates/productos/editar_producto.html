@@ -13,6 +13,11 @@
         <label for="codigo">Código</label>
         <input type="text" name="codigo" id="codigo" class="form-control" value="{{ producto.codigo }}" required>
     </div>
+    <div class="form-group">
+        <label for="codigo_barra">Código de Barra</label>
+        <input type="text" name="codigo_barra" id="codigo_barra" class="form-control"
+            value="{{ producto.codigo_barra|default:'' }}">
+    </div>
 
     <div class="form-group">
         <label for="nombre">Nombre</label>
@@ -22,6 +27,18 @@
     <div class="form-group">
         <label for="precio_costo">Precio Costo</label>
         <input type="number" step="0.01" name="precio_costo" id="precio_costo" class="form-control" value="{{ producto.precio_costo }}" required>
+    </div>
+
+    <div class="form-group">
+        <label for="precio_detalle">Precio Detalle</label>
+        <input type="number" step="0.01" name="precio_detalle" id="precio_detalle" class="form-control"
+            value="{{ producto.precio_detalle|default:'' }}">
+    </div>
+
+    <div class="form-group">
+        <label for="precio_mayor">Precio Mayor</label>
+        <input type="number" step="0.01" name="precio_mayor" id="precio_mayor" class="form-control"
+            value="{{ producto.precio_mayor|default:'' }}">
     </div>
 
     <h4 class="mt-4">Stock por Bodega</h4>
