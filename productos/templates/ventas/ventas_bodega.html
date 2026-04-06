@@ -49,7 +49,7 @@
 
 {% block extra_js %}
 <script>
-    const productos = {{ productos|safe }};
+    const productos = JSON.parse('{{ productos_json|escapejs }}');
     const tabla = document.getElementById("tabla_productos").getElementsByTagName('tbody')[0];
     const productosSeleccionados = [];
 
@@ -68,7 +68,8 @@
         const resultados = productos.filter(p =>
             p.bodega_id == bodegaSeleccionada &&
             (p.producto__nombre.toLowerCase().includes(query) ||
-            p.producto__codigo.toLowerCase().includes(query))
+            p.producto__codigo.toLowerCase().includes(query) ||
+            p.producto__codigo_barra.includes(query))
         );
 
 

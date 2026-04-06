@@ -54,6 +54,7 @@ class Traslado(models.Model):
     # snapshot (duplicado controlado)
     producto_nombre = models.CharField(max_length=200, null=True, blank=True)
     producto_codigo = models.CharField(max_length=50, null=True, blank=True)
+    producto_codigo_barra = models.CharField(max_length=100, null=True, blank=True)
 
 
     bodega_origen = models.ForeignKey(

@@ -458,31 +458,45 @@ from .models import Producto, Bodega, Inventario, VentaBodega
 from django.utils.dateparse import parse_date
 from django.utils.timezone import localtime
 
+import json
+
+import json
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+
 def ventas_bodega(request):
+    # 1. Preparar datos comunes para ambos casos (GET y POST si hay error)
     bodegas = Bodega.objects.exclude(nombre__iexact="Local")
     inventarios = Inventario.objects.select_related('producto').values(
-    'producto__id',
-    'producto__nombre',
-    'producto__codigo',
-    'bodega_id',
-    'producto__codigo_barra',
-    'cantidad'
-).filter(cantidad__gt=0)
+        'producto__id',
+        'producto__nombre',
+        'producto__codigo',
+        'producto__codigo_barra',
+        'bodega_id',
+        'cantidad'
+    ).filter(cantidad__gt=0)
 
+    productos = list(inventarios)
+    # Limpiar para evitar errores JS
+    for p in productos:
+        p['producto__nombre'] = p['producto__nombre'] or ''
+        p['producto__codigo'] = p['producto__codigo'] or ''
+        p['producto__codigo_barra'] = p['producto__codigo_barra'] or ''
 
+    # 2. PROCESAR EL POST (Guardar venta)
     if request.method == "POST":
         bodega_id = request.POST.get("bodega_id")
         productos_json = request.POST.get("productos_json")
 
         try:
             productos_data = json.loads(productos_json)
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, TypeError):
             messages.error(request, "Error en los productos seleccionados.")
             return redirect('ventas_bodega')
 
         bodega = get_object_or_404(Bodega, id=bodega_id)
-
         errores = []
+
         for item in productos_data:
             producto_id = item["id"]
             cantidad = int(item["cantidad"])
@@ -495,9 +509,9 @@ def ventas_bodega(request):
                 inventario.cantidad -= cantidad
                 inventario.save()
 
-                # Registrar venta con precio_costo actual
+                # Registrar venta
                 VentaBodega.objects.create(
-                    producto=producto,  # FK sigue igual, puede quedar null si borras producto después
+                    producto=producto,
                     producto_nombre=producto.nombre,
                     producto_codigo=producto.codigo,
                     bodega=bodega,
@@ -510,17 +524,16 @@ def ventas_bodega(request):
         if errores:
             for err in errores:
                 messages.error(request, err)
-            # Vuelve a la misma página para corregir
             return redirect('ventas_bodega')
         else:
             messages.success(request, "Venta realizada correctamente.")
-            # Redirige a la página de logs tras venta exitosa
             return redirect('logs_ventas_bodega')
 
+    # 3. MOSTRAR EL GET (Cargar la página inicialmente)
+    # Este return solo se ejecuta si NO es POST o si no hubo redirección previa
     return render(request, 'ventas/ventas_bodega.html', {
         'bodegas': bodegas,
-        'productos': list(inventarios),
-
+        'productos_json': json.dumps(productos), 
     })
 
 
