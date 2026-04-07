@@ -20,7 +20,7 @@
         <tr>
             <th>Código</th>
             <th>Nombre</th>
-            <th>Categoría</th>
+            <th>Codigo Barra</th>
             <th>Acciones</th>
         </tr>
     </thead>
@@ -29,7 +29,7 @@
         <tr>
             <td>{{ producto.codigo }}</td>
             <td>{{ producto.nombre }}</td>
-            <td>{{ producto.categoria|default:"Sin Categoría" }}</td>
+            <td>{{ producto.codigo_barra }}</td>
             <td>
                 <a href="{% url 'realizar_traslado' %}?producto_id={{ producto.id }}" class="btn btn-success btn-sm">Seleccionar</a>
             </td>

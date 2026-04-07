@@ -3,26 +3,82 @@
 {% block title %}Crear Producto{% endblock %}
 
 {% block content %}
-<h1>Crear Producto</h1>
+<div class="container mt-4">
+    <h1>Gestión de Productos</h1>
 
-<h2>Agregar Producto Manualmente</h2>
-<form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit" class="btn btn-primary">Crear Producto</button>
-</form>
-
-<hr>
-
-<h2>Cargar Productos desde Excel</h2>
-<form method="post" action="{% url 'cargar_productos' %}" enctype="multipart/form-data">
-    {% csrf_token %}
-    <div class="mb-3">
-        <label for="archivo_excel">Seleccionar archivo Excel:</label>
-        <input type="file" name="archivo_excel" id="archivo_excel" class="form-control" accept=".xlsx, .xls" required>
+    <div id="alert-container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show auto-dismiss" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
     </div>
-    <button type="submit" class="btn btn-success">Cargar Productos</button>
-</form>
 
-<a href="{% url 'lista_productos' %}" class="btn btn-secondary mt-3">Volver</a>
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Agregar Producto Manualmente</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        {{ form.as_p }}
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">Guardar Producto</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-success">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Carga Masiva desde Excel</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">
+                        * El sistema identificará los productos por su <strong>Código</strong>.<br>
+                        * Si el producto ya existe, se actualizarán sus precios y stock.
+                    </p>
+                    <form method="post" action="{% url 'cargar_productos' %}" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="archivo_excel" class="form-label">Seleccionar archivo Excel (.xlsx, .xls)</label>
+                            <input type="file" name="archivo_excel" id="archivo_excel" class="form-control" accept=".xlsx, .xls" required>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success">Procesar Excel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <div class="mt-4 text-center">
+                <a href="{% url 'lista_productos' %}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> Volver a la Lista
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Seleccionamos todas las alertas que tengan la clase 'auto-dismiss'
+        const alerts = document.querySelectorAll('.auto-dismiss');
+        
+        alerts.forEach(function(alert) {
+            setTimeout(function() {
+                // Usamos la API de Bootstrap para cerrar la alerta suavemente
+                const bsAlert = new bootstrap.Alert(alert);
+                bsAlert.close();
+            }, 2500); // 2.5 segundos (un poco más de 2 para que de tiempo a leer)
+        });
+    });
+</script>
 {% endblock %}

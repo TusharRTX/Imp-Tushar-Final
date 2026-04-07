@@ -17,16 +17,19 @@ class Producto(models.Model):
 
     nombre = models.CharField(max_length=200)
 
-    precio_costo = models.DecimalField(max_digits=10, decimal_places=2)
-    precio_detalle = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    precio_mayor = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    # Añadimos null=True, blank=True y default=0 para que el Excel y el Form manual no den error
+    precio_costo = models.DecimalField(max_digits=10, decimal_places=2, default=0, null=True, blank=True)
+    precio_detalle = models.DecimalField(max_digits=10, decimal_places=2, default=0, null=True, blank=True)
+    precio_mayor = models.DecimalField(max_digits=10, decimal_places=2, default=0, null=True, blank=True)
 
-    cantidad_total = models.PositiveIntegerField(default=0)
+    cantidad_total = models.PositiveIntegerField(default=0, blank=True)
 
     def stock_total(self):
+        # Suma lo que hay físicamente en todas las bodegas
         return sum(inv.cantidad for inv in self.inventarios.all())
 
     def distribuido_en_bodegas(self):
+        # Mantenemos este método para claridad en los templates
         return self.stock_total()
 
     def __str__(self):

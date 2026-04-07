@@ -91,25 +91,37 @@ def cargar_productos(request):
             bodegas = Bodega.objects.all()
 
             for _, row in df.iterrows():
-                # 1️⃣ Producto: crear o actualizar
+                # 1. Validar que el código exista en la fila, si no, saltar
+                if pd.isna(row.get('codigo')):
+                    continue
+                
+                codigo = str(row['codigo']).strip()
+
+                # 2. Función auxiliar para limpiar números y evitar el error de celdas vacías
+                def limpiar_num(valor, defecto=0):
+                    return valor if not pd.isna(valor) else defecto
+
+                # 3️⃣ Producto: crear o actualizar
                 producto, creado = Producto.objects.get_or_create(
-                    codigo=row['codigo'],
+                    codigo=codigo,
                     defaults={
-                        'nombre': row['nombre'],
-                        'precio_costo': row['precio_costo'],
-                        'precio_detalle': row.get('precio_detalle', 0),
-                        'precio_mayor': row.get('precio_mayor', 0),
+                        'nombre': row.get('nombre', 'Sin Nombre'),
+                        'precio_costo': limpiar_num(row.get('precio_costo')),
+                        'precio_detalle': limpiar_num(row.get('precio_detalle')),
+                        'precio_mayor': limpiar_num(row.get('precio_mayor')),
                         'codigo_barra': str(row.get('codigo_barra')).strip() if not pd.isna(row.get('codigo_barra')) else None,
-                        'cantidad_total': row.get('cantidad_total', 0)
+                        'cantidad_total': limpiar_num(row.get('cantidad_total'))
                     }
                 )
 
                 # Si ya existía → actualizar datos base
                 if not creado:
-                    producto.nombre = row['nombre']
-                    producto.precio_costo = row['precio_costo']
-                    producto.precio_detalle = row.get('precio_detalle', producto.precio_detalle)
-                    producto.precio_mayor = row.get('precio_mayor', producto.precio_mayor)
+                    # Usamos .get() y limpiar_num para que si la celda está vacía, no rompa el proceso
+                    producto.nombre = row.get('nombre', producto.nombre)
+                    producto.precio_costo = limpiar_num(row.get('precio_costo'), producto.precio_costo)
+                    producto.precio_detalle = limpiar_num(row.get('precio_detalle'), producto.precio_detalle)
+                    producto.precio_mayor = limpiar_num(row.get('precio_mayor'), producto.precio_mayor)
+                    producto.cantidad_total = limpiar_num(row.get('cantidad_total'), producto.cantidad_total)
 
                     codigo_barra = row.get('codigo_barra')
                     if not pd.isna(codigo_barra):
@@ -117,25 +129,23 @@ def cargar_productos(request):
 
                     producto.save()
 
-                # 2️⃣ Inventarios por bodega
+                # 4️⃣ Inventarios por bodega
                 for bodega in bodegas:
                     if bodega.nombre in df.columns:
                         cantidad = row[bodega.nombre]
-
-                        if pd.isna(cantidad):
-                            cantidad = 0
+                        cantidad = int(limpiar_num(cantidad))
 
                         inventario, _ = Inventario.objects.get_or_create(
                             producto=producto,
                             bodega=bodega,
-                            defaults={'cantidad': int(cantidad)}
+                            defaults={'cantidad': cantidad}
                         )
 
                         # Si ya existía → actualizar cantidad
-                        inventario.cantidad = int(cantidad)
+                        inventario.cantidad = cantidad
                         inventario.save()
 
-                # 3️⃣ Recalcular cantidad total (opcional pero recomendado)
+                # 5️⃣ Recalcular cantidad total (Usa tu método del modelo)
                 producto.cantidad_total = producto.stock_total()
                 producto.save()
 
