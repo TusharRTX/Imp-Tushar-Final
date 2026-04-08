@@ -91,17 +91,27 @@ def cargar_productos(request):
             bodegas = Bodega.objects.all()
 
             for _, row in df.iterrows():
-                # 1. Validar que el código exista en la fila, si no, saltar
                 if pd.isna(row.get('codigo')):
                     continue
                 
-                codigo = str(row['codigo']).strip()
+                # --- ARREGLO 1: Limpiar el Código (SKU) ---
+                raw_codigo = row['codigo']
+                # Si es un número (float o int), lo pasamos a int antes de hacerlo string
+                if isinstance(raw_codigo, (int, float)):
+                    codigo = str(int(raw_codigo))
+                else:
+                    codigo = str(raw_codigo).strip()
 
-                # 2. Función auxiliar para limpiar números y evitar el error de celdas vacías
                 def limpiar_num(valor, defecto=0):
                     return valor if not pd.isna(valor) else defecto
 
                 # 3️⃣ Producto: crear o actualizar
+                # --- ARREGLO 2: Limpiar el Código de Barras en el defaults ---
+                raw_cb = row.get('codigo_barra')
+                cb_limpio = None
+                if not pd.isna(raw_cb):
+                    cb_limpio = str(int(raw_cb)) if isinstance(raw_cb, (int, float)) else str(raw_cb).strip()
+
                 producto, creado = Producto.objects.get_or_create(
                     codigo=codigo,
                     defaults={
@@ -109,23 +119,22 @@ def cargar_productos(request):
                         'precio_costo': limpiar_num(row.get('precio_costo')),
                         'precio_detalle': limpiar_num(row.get('precio_detalle')),
                         'precio_mayor': limpiar_num(row.get('precio_mayor')),
-                        'codigo_barra': str(row.get('codigo_barra')).strip() if not pd.isna(row.get('codigo_barra')) else None,
+                        'codigo_barra': cb_limpio,
                         'cantidad_total': limpiar_num(row.get('cantidad_total'))
                     }
                 )
 
                 # Si ya existía → actualizar datos base
                 if not creado:
-                    # Usamos .get() y limpiar_num para que si la celda está vacía, no rompa el proceso
                     producto.nombre = row.get('nombre', producto.nombre)
                     producto.precio_costo = limpiar_num(row.get('precio_costo'), producto.precio_costo)
                     producto.precio_detalle = limpiar_num(row.get('precio_detalle'), producto.precio_detalle)
                     producto.precio_mayor = limpiar_num(row.get('precio_mayor'), producto.precio_mayor)
                     producto.cantidad_total = limpiar_num(row.get('cantidad_total'), producto.cantidad_total)
 
-                    codigo_barra = row.get('codigo_barra')
-                    if not pd.isna(codigo_barra):
-                        producto.codigo_barra = str(codigo_barra).strip()
+                    # --- ARREGLO 3: Limpiar el Código de Barras en la actualización ---
+                    if not pd.isna(raw_cb):
+                        producto.codigo_barra = str(int(raw_cb)) if isinstance(raw_cb, (int, float)) else str(raw_cb).strip()
 
                     producto.save()
 
@@ -141,11 +150,10 @@ def cargar_productos(request):
                             defaults={'cantidad': cantidad}
                         )
 
-                        # Si ya existía → actualizar cantidad
                         inventario.cantidad = cantidad
                         inventario.save()
 
-                # 5️⃣ Recalcular cantidad total (Usa tu método del modelo)
+                # 5️⃣ Recalcular cantidad total
                 producto.cantidad_total = producto.stock_total()
                 producto.save()
 
