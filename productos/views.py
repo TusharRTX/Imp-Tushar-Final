@@ -482,26 +482,40 @@ import json
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 
+import json
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.core.serializers.json import DjangoJSONEncoder # <--- Importante para los precios
+from .models import Bodega, Inventario, Producto, VentaBodega # Asegúrate que los nombres coincidan
+
+import json
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.core.serializers.json import DjangoJSONEncoder
+from .models import Bodega, Inventario, Producto, VentaBodega 
+
 def ventas_bodega(request):
-    # 1. Preparar datos comunes para ambos casos (GET y POST si hay error)
+    # 1. Preparar datos (Eliminamos filter cantidad__gt=0 para permitir vender lo que está en cero)
     bodegas = Bodega.objects.exclude(nombre__iexact="Local")
     inventarios = Inventario.objects.select_related('producto').values(
         'producto__id',
         'producto__nombre',
         'producto__codigo',
         'producto__codigo_barra',
+        'producto__precio_detalle',
+        'producto__precio_mayor',
         'bodega_id',
         'cantidad'
-    ).filter(cantidad__gt=0)
+    )
 
     productos = list(inventarios)
-    # Limpiar para evitar errores JS
+    
     for p in productos:
         p['producto__nombre'] = p['producto__nombre'] or ''
         p['producto__codigo'] = p['producto__codigo'] or ''
         p['producto__codigo_barra'] = p['producto__codigo_barra'] or ''
 
-    # 2. PROCESAR EL POST (Guardar venta)
+    # 2. PROCESAR EL POST
     if request.method == "POST":
         bodega_id = request.POST.get("bodega_id")
         productos_json = request.POST.get("productos_json")
@@ -509,49 +523,57 @@ def ventas_bodega(request):
         try:
             productos_data = json.loads(productos_json)
         except (json.JSONDecodeError, TypeError):
-            messages.error(request, "Error en los productos seleccionados.")
+            messages.error(request, "Error en el formato de los productos.")
+            return redirect('ventas_bodega')
+
+        if not bodega_id or not productos_data:
+            messages.error(request, "Seleccione bodega y productos.")
             return redirect('ventas_bodega')
 
         bodega = get_object_or_404(Bodega, id=bodega_id)
-        errores = []
 
         for item in productos_data:
-            producto_id = item["id"]
-            cantidad = int(item["cantidad"])
-
+            producto_id = item.get("id")
+            cantidad_vender = int(item.get("cantidad", 0))
+            precio_venda = float(item.get("precio", 0))
+            
             producto = get_object_or_404(Producto, id=producto_id)
-            inventario = Inventario.objects.filter(producto=producto, bodega=bodega).first()
+            
+            # Buscamos el inventario en esa bodega, si no existe lo crea con cantidad 0
+            inventario, created = Inventario.objects.get_or_create(
+                producto=producto, 
+                bodega=bodega,
+                defaults={'cantidad': 0}
+            )
 
-            if inventario and inventario.cantidad >= cantidad:
-                # Descontar stock
-                inventario.cantidad -= cantidad
-                inventario.save()
+            # --- LA CLAVE: No validamos stock, simplemente restamos ---
+            # 1. Descontar de la bodega específica (puede quedar negativo)
+            inventario.cantidad -= cantidad_vender
+            inventario.save()
 
-                # Registrar venta
-                VentaBodega.objects.create(
-                    producto=producto,
-                    producto_nombre=producto.nombre,
-                    producto_codigo=producto.codigo,
-                    bodega=bodega,
-                    cantidad=cantidad,
-                    precio_costo=producto.precio_costo
-                )
+            # 2. Descontar de la cantidad total del producto (para mantener sincronía)
+            if producto.cantidad_total is not None:
+                producto.cantidad_total -= cantidad_vender
             else:
-                errores.append(f"Sin stock suficiente para {producto.nombre}")
+                producto.cantidad_total = -cantidad_vender
+            producto.save()
 
-        if errores:
-            for err in errores:
-                messages.error(request, err)
-            return redirect('ventas_bodega')
-        else:
-            messages.success(request, "Venta realizada correctamente.")
-            return redirect('logs_ventas_bodega')
+            # 3. Registrar log de venta
+            VentaBodega.objects.create(
+                producto=producto,
+                producto_nombre=producto.nombre,
+                producto_codigo=producto.codigo,
+                bodega=bodega,
+                cantidad=cantidad_vender,
+                precio_costo=precio_venda
+            )
 
-    # 3. MOSTRAR EL GET (Cargar la página inicialmente)
-    # Este return solo se ejecuta si NO es POST o si no hubo redirección previa
+        messages.success(request, "Venta procesada. El stock se ha ajustado correctamente.")
+        return redirect('logs_ventas_bodega')
+
     return render(request, 'ventas/ventas_bodega.html', {
         'bodegas': bodegas,
-        'productos_json': json.dumps(productos), 
+        'productos_json': json.dumps(productos, cls=DjangoJSONEncoder), 
     })
 
 

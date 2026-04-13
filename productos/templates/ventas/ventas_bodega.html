@@ -2,49 +2,50 @@
 {% block title %}Ventas Bodega{% endblock %}
 
 {% block content %}
-<h1>Ventas desde Bodegas</h1>
+<div class="container mt-4">
+    <h1>Ventas desde Bodegas</h1>
 
-<form method="post">
-    {% csrf_token %}
+    <form method="post">
+        {% csrf_token %}
 
-    <!-- Selección de Bodega -->
-    <div class="mb-3">
-        <label for="bodega_id" class="form-label">Seleccionar Bodega</label>
-        <select name="bodega_id" id="bodega_id" class="form-control" required>
-            <option value="">-- Selecciona una bodega --</option>
-            {% for bodega in bodegas %}
-                <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
-            {% endfor %}
-        </select>
-    </div>
+        <div class="mb-3">
+            <label for="bodega_id" class="form-label">Seleccionar Bodega</label>
+            <select name="bodega_id" id="bodega_id" class="form-control" required>
+                <option value="">-- Selecciona una bodega --</option>
+                {% for bodega in bodegas %}
+                    <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
 
-    <!-- Selector con búsqueda para productos -->
-    <div class="input-group mb-3">
-        <input type="text" id="busqueda_producto" class="form-control" placeholder="Buscar producto por nombre o código...">
-        <button type="button" class="btn btn-outline-secondary" id="btn_buscar">🔍 Buscar</button>
-    </div>
+        <div class="input-group mb-3">
+            <input type="text" id="busqueda_producto" class="form-control" placeholder="Buscar producto por nombre, código o barra...">
+            <button type="button" class="btn btn-outline-secondary" id="btn_buscar">🔍 Buscar</button>
+        </div>
 
-    <!-- Resultados de búsqueda -->
-    <div id="resultados_busqueda" class="mb-3"></div>
+        <div id="resultados_busqueda" class="mb-3"></div>
 
-    <!-- Tabla de productos seleccionados -->
-    <h5>Productos a vender</h5>
-    <table class="table table-bordered" id="tabla_productos">
-        <thead>
-            <tr>
-                <th>Producto</th>
-                <th>Cantidad</th>
-                <th>Quitar</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
+        <h5 class="mt-4">Productos a vender</h5>
+        <table class="table table-bordered shadow-sm" id="tabla_productos">
+            <thead class="table-dark">
+                <tr>
+                    <th>Producto</th>
+                    <th>Precio</th>
+                    <th>Cantidad</th>
+                    <th>Subtotal</th>
+                    <th>Quitar</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
 
-    <!-- Campo oculto para enviar los productos -->
-    <input type="hidden" name="productos_json" id="productos_json">
+        <input type="hidden" name="productos_json" id="productos_json">
 
-    <button type="submit" class="btn btn-success">Vender</button>
-</form>
+        <div class="d-grid gap-2">
+            <button type="submit" class="btn btn-success btn-lg">Realizar Venta</button>
+        </div>
+    </form>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -56,68 +57,82 @@
     document.getElementById("btn_buscar").addEventListener("click", () => {
         const query = document.getElementById("busqueda_producto").value.toLowerCase();
         const resultadosDiv = document.getElementById("resultados_busqueda");
+        const bodegaId = document.getElementById("bodega_id").value;
+        
         resultadosDiv.innerHTML = "";
 
-        const bodegaSeleccionada = document.getElementById("bodega_id").value;
-
-        if (!bodegaSeleccionada) {
-            resultadosDiv.innerHTML = "<p>Selecciona una bodega primero.</p>";
+        if (!bodegaId) {
+            resultadosDiv.innerHTML = "<div class='alert alert-warning'>Selecciona una bodega primero.</div>";
             return;
         }
 
         const resultados = productos.filter(p =>
-            p.bodega_id == bodegaSeleccionada &&
+            p.bodega_id == bodegaId &&
             (p.producto__nombre.toLowerCase().includes(query) ||
-            p.producto__codigo.toLowerCase().includes(query) ||
-            p.producto__codigo_barra.includes(query))
+             p.producto__codigo.toLowerCase().includes(query) ||
+             p.producto__codigo_barra.includes(query))
         );
 
-
         if (resultados.length === 0) {
-            resultadosDiv.innerHTML = "<p>No se encontraron productos.</p>";
+            resultadosDiv.innerHTML = "<p class='text-muted'>No se encontraron productos.</p>";
         } else {
             resultados.forEach(p => {
                 const div = document.createElement("div");
-                div.className = "mb-2";
+                div.className = "card mb-2 shadow-sm p-3";
                 div.innerHTML = `
-                    <strong>${p.producto__nombre}</strong> (Código: ${p.producto__codigo})
-                    <span class="badge bg-secondary ms-2">Stock: ${p.cantidad}</span>
-                    <input type="number" id="cantidad_${p.producto__id}" min="1" max="${p.cantidad}"
-                        placeholder="Cantidad" style="width:100px; margin-left:10px;">
-                    <button type="button" class="btn btn-sm btn-primary ms-2"
-                            onclick="agregarProducto(${p.producto__id}, '${p.producto__nombre}', ${p.cantidad})">
-                        Agregar
-                    </button>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap">
+                        <div>
+                            <strong>${p.producto__nombre}</strong> <small class="text-muted">(${p.producto__codigo})</small>
+                            <br><span class="badge bg-secondary">En Stock: ${p.cantidad}</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
+                            <input type="number" id="manual_${p.producto__id}" class="form-control form-control-sm" placeholder="Manual" style="width:90px">
+                            <input type="number" id="cant_${p.producto__id}" value="1" min="1" class="form-control form-control-sm" style="width:70px">
+                            
+                            <button type="button" class="btn btn-sm btn-info" onclick="prepararAdd(${p.producto__id}, ${p.producto__precio_detalle}, '${p.producto__nombre}', ${p.cantidad})">Detalle ($${p.producto__precio_detalle})</button>
+                            <button type="button" class="btn btn-sm btn-warning" onclick="prepararAdd(${p.producto__id}, ${p.producto__precio_mayor}, '${p.producto__nombre}', ${p.cantidad})">Mayor ($${p.producto__precio_mayor})</button>
+                            <button type="button" class="btn btn-sm btn-primary" onclick="prepararAdd(${p.producto__id}, null, '${p.producto__nombre}', ${p.cantidad})">Manual</button>
+                        </div>
+                    </div>
                 `;
                 resultadosDiv.appendChild(div);
             });
         }
     });
 
-    function agregarProducto(id, nombre, stockDisponible) {
-        const cantidadInput = document.getElementById(`cantidad_${id}`);
-        const cantidad = parseInt(cantidadInput.value);
+    function prepararAdd(id, precioSugerido, nombre, stock) {
+        const cantidad = parseInt(document.getElementById(`cant_${id}`).value);
+        let precio = precioSugerido;
 
-        if (!cantidad || cantidad < 1) {
-            alert("Cantidad inválida");
-            return;
-        }
-        if (cantidad > stockDisponible) {
-            alert("Stock insuficiente en esta bodega");
-            return;
+        if (precio === null) {
+            precio = parseFloat(document.getElementById(`manual_${id}`).value);
         }
 
+        if (!precio || precio <= 0) { alert("Precio inválido"); return; }
+        
+        // CORRECCIÓN: Se elimina la restricción 'cantidad > stock'
+        if (!cantidad || cantidad < 1) { 
+            alert("Cantidad inválida"); 
+            return; 
+        }
+
+        agregarProducto(id, nombre, cantidad, precio);
+    }
+
+    function agregarProducto(id, nombre, cantidad, precio) {
         if (productosSeleccionados.some(p => p.id === id)) {
-            alert("Producto ya agregado");
+            alert("El producto ya está en la lista.");
             return;
         }
 
-        productosSeleccionados.push({ id, nombre, cantidad });
+        productosSeleccionados.push({ id, nombre, cantidad, precio });
 
         const row = tabla.insertRow();
         row.innerHTML = `
             <td>${nombre}</td>
+            <td>$${precio.toLocaleString()}</td>
             <td>${cantidad}</td>
+            <td>$${(precio * cantidad).toLocaleString()}</td>
             <td><button type="button" class="btn btn-danger btn-sm" onclick="quitarProducto(this, ${id})">X</button></td>
         `;
 
@@ -125,8 +140,7 @@
     }
 
     function quitarProducto(btn, id) {
-        const row = btn.parentNode.parentNode;
-        row.remove();
+        btn.closest('tr').remove();
         const index = productosSeleccionados.findIndex(p => p.id === id);
         if (index !== -1) productosSeleccionados.splice(index, 1);
         actualizarJSON();
@@ -136,14 +150,8 @@
         document.getElementById("productos_json").value = JSON.stringify(productosSeleccionados);
     }
 
-    // --- Agregado para que Enter funcione como click en buscar ---
-    document.getElementById("busqueda_producto").addEventListener("keydown", function(event) {
-        if (event.key === "Enter") {
-            event.preventDefault();
-            document.getElementById("btn_buscar").click();
-        }
+    document.getElementById("busqueda_producto").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); document.getElementById("btn_buscar").click(); }
     });
 </script>
 {% endblock %}
-
-

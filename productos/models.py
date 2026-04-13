@@ -22,7 +22,7 @@ class Producto(models.Model):
     precio_detalle = models.DecimalField(max_digits=10, decimal_places=2, default=0, null=True, blank=True)
     precio_mayor = models.DecimalField(max_digits=10, decimal_places=2, default=0, null=True, blank=True)
 
-    cantidad_total = models.PositiveIntegerField(default=0, blank=True)
+    cantidad_total = models.IntegerField(default=0, blank=True)
 
     def stock_total(self):
         # Suma lo que hay físicamente en todas las bodegas
@@ -39,7 +39,7 @@ class Producto(models.Model):
 class Inventario(models.Model):
     producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='inventarios')
     bodega = models.ForeignKey(Bodega, on_delete=models.CASCADE)
-    cantidad = models.PositiveIntegerField(default=0)
+    cantidad = models.IntegerField(default=0)
 
     def __str__(self):
         return f"{self.producto.nombre} en {self.bodega.nombre}"
