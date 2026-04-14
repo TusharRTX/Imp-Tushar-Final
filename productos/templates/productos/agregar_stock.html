@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    .search-container { position: relative; }
+    #lista_busqueda {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        z-index: 1050;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        border: none;
+    }
+    /* Estilo para stock negativo */
+    .text-danger-custom {
+        color: #dc3545 !important;
+        font-weight: bold !important;
+    }
+    /* Arreglo estética buscador */
+    .input-group-custom {
+        display: flex;
+        align-items: center;
+        background: white;
+        border: 1px solid #ced4da;
+        border-radius: 0.5rem;
+        padding-left: 15px;
+    }
+    .input-group-custom input {
+        border: none !important;
+        box-shadow: none !important;
+    }
+</style>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="display-6"><i class="bi bi-plus-circle-fill text-primary"></i> Agregar Stock</h2>
+        <a href="{% url 'historial_stock' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-journal-text"></i> Ver Historial
+        </a>
+    </div>
+    
+    <div class="card p-4 mb-4 shadow-sm border-0 bg-light">
+        <label class="fw-bold mb-2 text-secondary">1. Buscar Producto existente:</label>
+        <div class="search-container">
+            <div class="input-group-custom">
+                <i class="bi bi-search text-muted"></i>
+                <input type="text" id="busqueda" class="form-control form-control-lg" placeholder="Escriba nombre o código del producto..." autocomplete="off">
+            </div>
+            <div id="lista_busqueda" class="list-group"></div>
+        </div>
+    </div>
+
+    <form method="post" id="form_stock" style="display:none;" class="card p-4 shadow-lg border-0">
+        {% csrf_token %}
+        <input type="hidden" name="producto_id" id="prod_id_input">
+        
+        <div class="alert alert-primary d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <small class="d-block text-uppercase fw-bold opacity-75">Producto seleccionado:</small>
+                <span id="nombre_seleccionado" class="h4 mb-0"></span>
+            </div>
+            <span class="badge bg-dark fs-6" id="codigo_seleccionado"></span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th class="py-3">Bodega</th>
+                        <th class="text-center py-3">Stock Actual</th>
+                        <th class="py-3" style="width: 250px;">Cantidad a SUMAR</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in bodegas %}
+                    <tr>
+                        <td class="fw-bold">{{ b.nombre }}</td>
+                        <td class="text-center fs-5" id="stock_actual_{{ b.id }}">0</td>
+                        <td>
+                            <div class="input-group">
+                                <span class="input-group-text bg-success text-white fw-bold">+</span>
+                                <input type="number" name="bodega_{{ b.id }}" class="form-control form-control-lg text-center" value="0" onclick="this.select()">
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary btn-lg w-100 py-3 fw-bold shadow">
+                <i class="bi bi-check2-circle"></i> GUARDAR INGRESO DE MERCADERÍA
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+    const productos = JSON.parse('{{ productos_json|escapejs }}');
+    const busquedaInput = document.getElementById('busqueda');
+    const listaResultados = document.getElementById('lista_busqueda');
+
+    busquedaInput.addEventListener('input', function() {
+        const query = this.value.toLowerCase().trim();
+        listaResultados.innerHTML = "";
+        if(query.length < 1) return;
+
+        const filtered = productos.filter(p => 
+            p.nombre.toLowerCase().includes(query) || 
+            p.codigo.toLowerCase().includes(query)
+        ).slice(0, 8);
+        
+        filtered.forEach(p => {
+            const btn = document.createElement('button');
+            btn.type = "button";
+            btn.className = "list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3";
+            btn.innerHTML = `<span class="fw-bold">${p.nombre}</span> <span class="badge bg-light text-dark border">${p.codigo}</span>`;
+            btn.onclick = () => seleccionarProducto(p);
+            listaResultados.appendChild(btn);
+        });
+    });
+
+    function seleccionarProducto(p) {
+        document.getElementById('prod_id_input').value = p.id;
+        document.getElementById('nombre_seleccionado').innerText = p.nombre;
+        document.getElementById('codigo_seleccionado').innerText = p.codigo;
+        document.getElementById('form_stock').style.display = "block";
+        listaResultados.innerHTML = "";
+        busquedaInput.value = "";
+
+        // Reset visual (Esto marca rojo en VS Code pero funciona en Django)
+        {% for b in bodegas %}
+            let el_{{ b.id }} = document.getElementById('stock_actual_{{ b.id }}');
+            el_{{ b.id }}.innerText = "...";
+            el_{{ b.id }}.className = "text-center fs-5 text-muted";
+        {% endfor %}
+
+        fetch(`/productos/api/obtener-stock/${p.id}/`)
+            .then(res => res.json())
+            .then(data => {
+                // Mapa para procesar rápido los datos
+                const stocks = {};
+                data.forEach(inv => { stocks[inv.bodega_id] = inv.cantidad; });
+
+                {% for b in bodegas %}
+                    let celda_{{ b.id }} = document.getElementById('stock_actual_{{ b.id }}');
+                    let cant_{{ b.id }} = stocks[{{ b.id }}] || 0;
+                    
+                    celda_{{ b.id }}.innerText = cant_{{ b.id }};
+                    
+                    // Lógica de color: Rojo si es negativo
+                    if (cant_{{ b.id }} < 0) {
+                        celda_{{ b.id }}.className = "text-center fs-5 text-danger-custom";
+                    } else {
+                        celda_{{ b.id }}.className = "text-center fs-5 fw-bold text-dark";
+                    }
+                {% endfor %}
+            })
+            .catch(error => console.error('Error:', error));
+            
+        setTimeout(() => {
+            document.getElementById('form_stock').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 100);
+    }
+</script>
+{% endblock %}

@@ -35,7 +35,9 @@ urlpatterns = [
     path('ventas/bodega/', views.ventas_bodega, name='ventas_bodega'),
     path('ventas/bodega/logs/', views.logs_ventas_bodega, name='logs_ventas_bodega'),
 
-
+    path('stock/agregar/', views.agregar_stock, name='agregar_stock'),
+    path('stock/historial/', views.historial_stock, name='historial_stock'),
+    path('api/obtener-stock/<int:producto_id>/', views.obtener_stock_producto, name='obtener_stock_producto'),
 
 
 ] 

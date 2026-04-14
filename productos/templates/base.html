@@ -125,9 +125,21 @@
                     <a class="nav-link" href="{% url 'ventas_local' %}">Venta Local</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'admin:index' %}">Administrador</a>
+                    <a class="nav-link" href="{% url 'ventas_local' %}">Venta Local</a>
+                </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle text-primary fw-bold" href="#" id="navbarStock" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        📦 Gestión Stock
+                    </a>
+                    <ul class="dropdown-menu" aria-labelledby="navbarStock">
+                        <li><a class="dropdown-item" href="{% url 'agregar_stock' %}">➕ Agregar Stock</a></li>
+                        <li><a class="dropdown-item" href="{% url 'historial_stock' %}">📜 Historial Movimientos</a></li>
+                    </ul>
                 </li>
 
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'admin:index' %}">Administrador</a>
+                </li>
             </ul>
         </div>
     </div>

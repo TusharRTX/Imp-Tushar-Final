@@ -726,7 +726,62 @@ def logs_ventas_local(request):
         'ventas': ventas
     })
 
+from django.utils import timezone
+from .models import Producto, Bodega, Inventario, LogMovimientoStock
 
+from django.http import JsonResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.core.serializers.json import DjangoJSONEncoder
+import json
+from .models import Producto, Bodega, Inventario, LogMovimientoStock
+
+# Nueva función para el buscador dinámico
+def obtener_stock_producto(request, producto_id):
+    inventarios = Inventario.objects.filter(producto_id=producto_id).values('bodega_id', 'cantidad')
+    return JsonResponse(list(inventarios), safe=False)
+
+def agregar_stock(request):
+    bodegas = Bodega.objects.all()
+    if request.method == "POST":
+        producto_id = request.POST.get("producto_id")
+        producto = get_object_or_404(Producto, id=producto_id)
+        
+        for bodega in bodegas:
+            cantidad_input = request.POST.get(f"bodega_{bodega.id}")
+            if cantidad_input and int(cantidad_input) != 0:
+                cantidad_neta = int(cantidad_input)
+                inv, created = Inventario.objects.get_or_create(
+                    producto=producto, bodega=bodega, defaults={'cantidad': 0}
+                )
+                stock_previo = inv.cantidad
+                inv.cantidad += cantidad_neta
+                inv.save()
+                
+                producto.cantidad_total += cantidad_neta
+                producto.save()
+                
+                LogMovimientoStock.objects.create(
+                    producto_nombre=producto.nombre,
+                    producto_codigo=producto.codigo,
+                    bodega_nombre=bodega.nombre,
+                    cantidad_añadida=cantidad_neta,
+                    stock_antes=stock_previo,
+                    stock_despues=inv.cantidad,
+                    tipo='INGRESO'
+                )
+        messages.success(request, f"Stock de {producto.nombre} actualizado.")
+        return redirect('historial_stock')
+
+    productos_json = list(Producto.objects.values('id', 'nombre', 'codigo', 'codigo_barra'))
+    return render(request, 'productos/agregar_stock.html', {
+        'bodegas': bodegas,
+        'productos_json': json.dumps(productos_json, cls=DjangoJSONEncoder)
+    })
+
+def historial_stock(request):
+    logs = LogMovimientoStock.objects.all().order_by('-fecha')
+    return render(request, 'productos/historial_stock.html', {'logs': logs})
 
 
 

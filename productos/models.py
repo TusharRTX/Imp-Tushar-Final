@@ -159,3 +159,22 @@ class VentaLocalDetalle(models.Model):
     def subtotal(self):
         return Decimal(self.cantidad) * self.precio_unitario
 
+
+class LogMovimientoStock(models.Model):
+    TIPO_MOVIMIENTO = [
+        ('INGRESO', 'Ingreso de Stock'),
+        ('VENTA', 'Venta de Bodega'), # Podemos usarlo para lo anterior también
+    ]
+    
+    fecha = models.DateTimeField(auto_now_add=True)
+    producto_nombre = models.CharField(max_length=255) # Snapshot del nombre
+    producto_codigo = models.CharField(max_length=100) # Snapshot del código
+    bodega_nombre = models.CharField(max_length=255)   # Snapshot de la bodega
+    cantidad_añadida = models.IntegerField()
+    stock_antes = models.IntegerField()
+    stock_despues = models.IntegerField()
+    tipo = models.CharField(max_length=20, choices=TIPO_MOVIMIENTO, default='INGRESO')
+    usuario = models.CharField(max_length=100, null=True, blank=True) # Opcional: quién lo hizo
+
+    def __str__(self):
+        return f"{self.fecha.strftime('%d/%m/%Y')} - {self.producto_nombre} (+{self.cantidad_añadida})"
