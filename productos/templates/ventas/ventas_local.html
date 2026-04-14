@@ -1,35 +1,27 @@
 {% extends 'base.html' %}
 {% block content %}
 
-<div class="container">
-
-    <!-- HEADER -->
+<div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="fw-bold text-primary">
-            🧾 Venta Local (POS)
-        </h2>
-        <span class="badge bg-primary fs-6">
-            Venta #{{ venta_id }}
-        </span>
+        <h2 class="fw-bold text-primary">🧾 Venta Local (POS)</h2>
+        <span class="badge bg-primary fs-6">Venta #{{ venta_id }}</span>
     </div>
 
-    <form method="post">
+    <form method="post" id="pos-form">
         {% csrf_token %}
 
         <div class="card shadow-lg mb-4 border-0">
             <div class="card-body">
+                <div class="input-group input-group-lg mb-2">
+                    <span class="input-group-text bg-white border-end-0">🔍</span>
+                    <input type="text" id="scanner" 
+                           class="form-control border-start-0" 
+                           placeholder="Escanea o escribe nombre..." 
+                           autocomplete="off" autofocus>
+                </div>
 
-                <!-- BUSCADOR / ESCÁNER -->
-                <input type="text" id="scanner"
-                       class="form-control form-control-lg mb-2"
-                       placeholder="🔎 Escanea o escribe nombre / código..."
-                       autocomplete="off"
-                       autofocus>
+                <div id="resultados" class="list-group mb-3 shadow-sm" style="position: absolute; z-index: 1000; width: 90%;"></div>
 
-                <!-- RESULTADOS -->
-                <div id="resultados" class="list-group mb-3"></div>
-
-                <!-- TABLA -->
                 <div class="table-responsive">
                     <table class="table table-hover align-middle">
                         <thead class="table-primary">
@@ -46,17 +38,12 @@
                     </table>
                 </div>
 
-                <!-- TOTAL -->
                 <div class="text-end mt-4">
-                    <h3 class="fw-bold text-primary">
-                        Total: $<span id="total">0</span>
-                    </h3>
+                    <h3 class="fw-bold text-primary">Total: $<span id="total">0</span></h3>
                 </div>
-
             </div>
         </div>
 
-        <!-- TIPO DE PAGO -->
         <div class="card shadow-sm mb-4 border-0">
             <div class="card-body">
                 <label class="form-label fw-bold">Tipo de Pago</label>
@@ -72,109 +59,80 @@
         </div>
 
         <input type="hidden" name="productos_json" id="productos_json">
-
         <div class="d-grid">
-            <button class="btn btn-primary btn-lg shadow">
-                💳 Finalizar Venta
-            </button>
+            <button type="submit" class="btn btn-primary btn-lg shadow py-3 fw-bold">💳 Finalizar Venta</button>
         </div>
-
     </form>
-
 </div>
 
 <script>
 const productosPOS = JSON.parse('{{ productos_json|escapejs }}');
-
 const tabla = document.getElementById("tabla");
 const resultadosDiv = document.getElementById("resultados");
 const scannerInput = document.getElementById("scanner");
-
 let carrito = [];
 
-// ==========================
-// 🔥 ESCÁNER (PISTOLA)
-// ==========================
-scannerInput.addEventListener("keydown", function(e){
-    if(e.key === "Enter"){
+// 🔥 MEJORA ESCÁNER: Evita que el "Enter" de la pistola se dispare antes de leer todo el código
+let timer;
+scannerInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
         e.preventDefault();
-
         const codigo = this.value.trim();
-        this.value = "";
-        resultadosDiv.innerHTML = "";
-
-        if(!codigo) return;
-
-        let producto = productosPOS.find(p =>
-            (p.producto__codigo_barra || '') === codigo ||
-            (p.producto__codigo || '') === codigo
+        if (!codigo) return;
+        
+        // Buscamos el producto
+        let producto = productosPOS.find(p => 
+            (p.producto__codigo_barra === codigo) || (p.producto__codigo === codigo)
         );
 
-        if(producto){
+        if (producto) {
             agregar(producto);
-        } else {
-            alert("❌ Código no encontrado");
-        }
-    }
-});
-
-// ==========================
-// 🔍 BUSQUEDA MANUAL
-// ==========================
-scannerInput.addEventListener("input", function(){
-    const query = this.value.toLowerCase().trim();
-    resultadosDiv.innerHTML = "";
-
-    if(query.length < 2) return;
-
-    let resultados = productosPOS.filter(p =>
-        (p.producto__nombre || '').toLowerCase().includes(query) ||
-        (p.producto__codigo || '').toLowerCase().includes(query) ||
-        (p.producto__codigo_barra || '').includes(query)
-    );
-
-    if(resultados.length === 0){
-        resultadosDiv.innerHTML = `<div class="list-group-item text-muted">Sin resultados</div>`;
-        return;
-    }
-
-    resultados.slice(0, 10).forEach(p => {
-        let item = document.createElement("button");
-        item.type = "button";
-        item.className = "list-group-item list-group-item-action";
-
-        item.innerHTML = `
-            <div class="d-flex justify-content-between">
-                <span><strong>${p.producto__nombre}</strong></span>
-                <span class="badge bg-primary">Stock: ${p.cantidad}</span>
-            </div>
-            <small>
-                Código: ${p.producto__codigo || '-'} |
-                Barra: ${p.producto__codigo_barra || '-'}
-            </small>
-        `;
-
-        item.onclick = () => {
-            agregar(p);
+            this.value = "";
             resultadosDiv.innerHTML = "";
-            scannerInput.value = "";
-        };
-
-        resultadosDiv.appendChild(item);
-    });
+        } else {
+            // Si no lo encuentra por código exacto, quizás es el inicio de un nombre
+            console.log("Código no encontrado directamente");
+        }
+    }
 });
 
-// ==========================
-// ➕ AGREGAR PRODUCTO
-// ==========================
-function agregar(p){
-    let ex = carrito.find(x => x.id == p.producto__id);
+// BÚSQUEDA MANUAL
+scannerInput.addEventListener("input", function() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+        const query = this.value.toLowerCase().trim();
+        resultadosDiv.innerHTML = "";
+        if (query.length < 2) return;
 
-    if(ex){
-        if(ex.cantidad + 1 > p.cantidad){
-            alert("⚠️ No puedes superar el stock disponible");
-            return;
-        }
+        let resultados = productosPOS.filter(p => 
+            p.producto__nombre.toLowerCase().includes(query) || 
+            p.producto__codigo.toLowerCase().includes(query) ||
+            (p.producto__codigo_barra && p.producto__codigo_barra.includes(query))
+        );
+
+        resultados.slice(0, 10).forEach(p => {
+            let item = document.createElement("button");
+            item.type = "button";
+            item.className = "list-group-item list-group-item-action";
+            item.innerHTML = `
+                <div class="d-flex justify-content-between">
+                    <strong>${p.producto__nombre}</strong>
+                    <span class="badge ${p.cantidad <= 0 ? 'bg-danger' : 'bg-primary'}">Stock: ${p.cantidad}</span>
+                </div>`;
+            item.onclick = () => {
+                agregar(p);
+                resultadosDiv.innerHTML = "";
+                scannerInput.value = "";
+                scannerInput.focus();
+            };
+            resultadosDiv.appendChild(item);
+        });
+    }, 150); // Pequeño delay para no saturar mientras escribes
+});
+
+function agregar(p) {
+    let ex = carrito.find(x => x.id == p.producto__id);
+    if (ex) {
         ex.cantidad++;
     } else {
         carrito.push({
@@ -188,99 +146,65 @@ function agregar(p){
             precio_mayor: parseFloat(p.producto__precio_mayor || 0)
         });
     }
-
     render();
 }
 
-// ==========================
-// 🎨 RENDER
-// ==========================
-function render(){
+function render() {
     tabla.innerHTML = "";
     let total = 0;
-
     carrito.forEach((p, i) => {
         let subtotal = p.cantidad * p.precio;
         total += subtotal;
-
         tabla.innerHTML += `
         <tr>
-            <td class="fw-semibold">${p.nombre}</td>
-
+            <td>${p.nombre}</td>
             <td>
-                <input type="number" class="form-control text-center"
-                    value="${p.cantidad}" min="1" max="${p.stock}"
+                <input type="number" class="form-control text-center" 
+                    value="${p.cantidad}" min="1" 
                     onchange="cambiarCantidad(${i}, this.value)">
             </td>
-
             <td>
-                <input type="number" class="form-control text-end"
-                    value="${p.precio}"
-                    onchange="cambiarPrecio(${i}, this.value)">
+                <input type="number" class="form-control text-end" value="${p.precio}" onchange="cambiarPrecio(${i}, this.value)">
             </td>
-
             <td>
-                <select class="form-select"
-                    onchange="cambiarTipo(${i}, this.value)">
+                <select class="form-select" onchange="cambiarTipo(${i}, this.value)">
                     <option value="detalle" ${p.tipo=='detalle'?'selected':''}>Detalle</option>
                     <option value="mayor" ${p.tipo=='mayor'?'selected':''}>Mayor</option>
                     <option value="custom" ${p.tipo=='custom'?'selected':''}>Manual</option>
                 </select>
             </td>
-
-            <td class="fw-bold text-primary">$${subtotal}</td>
-
-            <td>
-                <button type="button" class="btn btn-sm btn-outline-danger"
-                    onclick="eliminar(${i})">✕</button>
-            </td>
+            <td class="fw-bold text-primary">$${subtotal.toLocaleString()}</td>
+            <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminar(${i})">✕</button></td>
         </tr>`;
     });
-
     document.getElementById("total").innerText = total.toLocaleString();
     document.getElementById("productos_json").value = JSON.stringify(carrito);
 }
 
-// ==========================
-// 🔄 VALIDACIONES
-// ==========================
-function cambiarCantidad(i, val){
+function cambiarCantidad(i, val) {
     val = parseInt(val);
-
-    if(val > carrito[i].stock){
-        alert("⚠️ Stock insuficiente");
-        val = carrito[i].stock;
-    }
-
-    if(val < 1) val = 1;
-
+    if (val < 1) val = 1;
     carrito[i].cantidad = val;
     render();
 }
 
-function cambiarPrecio(i, val){
+function cambiarPrecio(i, val) {
     carrito[i].precio = parseFloat(val);
     carrito[i].tipo = "custom";
     render();
 }
 
-function cambiarTipo(i, tipo){
+function cambiarTipo(i, tipo) {
     let p = carrito[i];
     p.tipo = tipo;
-
-    if(tipo === "detalle"){
-        p.precio = p.precio_detalle;
-    } else if(tipo === "mayor"){
-        p.precio = p.precio_mayor;
-    }
-
+    if (tipo === "detalle") p.precio = p.precio_detalle;
+    else if (tipo === "mayor") p.precio = p.precio_mayor;
     render();
 }
 
-function eliminar(i){
-    carrito.splice(i,1);
+function eliminar(i) {
+    carrito.splice(i, 1);
     render();
 }
 </script>
-
 {% endblock %}

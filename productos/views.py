@@ -619,6 +619,7 @@ import json
 def ventas_local(request):
     bodega_local = Bodega.objects.get(nombre__iexact="Local")
 
+    # 🔥 QUITAMOS EL FILTRO cantidad__gt=0 para que aparezcan productos sin stock
     inventarios_qs = Inventario.objects.select_related('producto').values(
         'producto__id',
         'producto__nombre',
@@ -627,12 +628,8 @@ def ventas_local(request):
         'producto__precio_detalle',
         'producto__precio_mayor',
         'cantidad'
-    ).filter(
-        bodega=bodega_local,
-        cantidad__gt=0
-    )
+    ).filter(bodega=bodega_local)
 
-    # 🔥 CONVERTIR DECIMAL → FLOAT
     inventarios = []
     for p in inventarios_qs:
         inventarios.append({
@@ -645,7 +642,6 @@ def ventas_local(request):
             "cantidad": p["cantidad"],
         })
 
-    # 🔥 ID dinámico
     last_id = VentaLocal.objects.aggregate(Max('id'))['id__max']
     siguiente_id = (last_id or 0) + 1
 
@@ -655,43 +651,29 @@ def ventas_local(request):
 
         try:
             productos_data = json.loads(productos_json)
-        except:
-            messages.error(request, "Error en productos")
-            return redirect('ventas_local')
+            if not productos_data:
+                raise Exception("No hay productos en la venta")
 
-        if not productos_data:
-            messages.error(request, "No hay productos en la venta")
-            return redirect('ventas_local')
+            venta = VentaLocal.objects.create(tipo_pago=tipo_pago, total=0)
+            total_venta = 0
 
-        venta = VentaLocal.objects.create(
-            tipo_pago=tipo_pago,
-            total=0
-        )
-
-        total = 0
-
-        try:
             for item in productos_data:
                 producto = Producto.objects.get(id=item["id"])
                 cantidad = int(item["cantidad"])
                 precio = float(item["precio"])
 
-                if cantidad <= 0:
-                    raise Exception(f"Cantidad inválida para {producto.nombre}")
-
-                inventario = Inventario.objects.filter(
+                # Obtener o crear el registro de inventario (por si no existe en esa bodega)
+                inventario, created = Inventario.objects.get_or_create(
                     producto=producto,
-                    bodega=bodega_local
-                ).first()
+                    bodega=bodega_local,
+                    defaults={'cantidad': 0}
+                )
 
-                if not inventario or inventario.cantidad < cantidad:
-                    raise Exception(f"Sin stock para {producto.nombre}")
-
-                # descontar stock
+                # 🔥 DESCONTAR STOCK (Permite negativos)
                 inventario.cantidad -= cantidad
                 inventario.save()
 
-                # guardar detalle
+                # Guardar detalle
                 VentaLocalDetalle.objects.create(
                     venta=venta,
                     producto=producto,
@@ -701,10 +683,9 @@ def ventas_local(request):
                     cantidad=cantidad,
                     precio_unitario=precio
                 )
+                total_venta += (cantidad * precio)
 
-                total += cantidad * precio
-
-            venta.total = total
+            venta.total = total_venta
             venta.save()
 
             messages.success(request, f"Venta #{venta.id} realizada correctamente")
