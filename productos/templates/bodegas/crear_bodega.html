@@ -1,16 +1,122 @@
 {% extends 'base.html' %}
 
-{% block title %}Crear Bodega{% endblock %}
+{% block title %}Crear Bodega | Importadora Tushar{% endblock %}
 
 {% block content %}
-<h1>Crear Bodega</h1>
+<style>
+    .setup-card {
+        border: none;
+        border-radius: 20px;
+        box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+        background: white;
+        overflow: hidden;
+    }
+    .card-header-custom {
+        background: linear-gradient(135deg, #0d6efd 0%, #0046af 100%);
+        padding: 40px;
+        text-align: center;
+        color: white;
+    }
+    .form-container {
+        padding: 40px;
+    }
+    .form-label {
+        font-weight: 700;
+        color: #444;
+        margin-bottom: 10px;
+        text-transform: uppercase;
+        font-size: 0.85rem;
+        letter-spacing: 1px;
+    }
+    .form-control-lg {
+        border-radius: 12px;
+        border: 2px solid #eee;
+        padding: 15px;
+        transition: all 0.3s ease;
+    }
+    .form-control-lg:focus {
+        border-color: #0d6efd;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.1);
+    }
+    .btn-create {
+        padding: 15px;
+        border-radius: 12px;
+        font-weight: 800;
+        font-size: 1.1rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        transition: all 0.3s;
+    }
+    .btn-create:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 15px rgba(13, 110, 253, 0.3);
+    }
+</style>
 
-<form method="post">
-    {% csrf_token %}
-    <div class="form-group">
-        <label for="nombre">Nombre de la Bodega:</label>
-        <input type="text" name="nombre" id="nombre" class="form-control" required>
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show border-0 shadow-sm mb-4" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <div class="card setup-card">
+                <div class="card-header-custom">
+                    <i class="bi bi-plus-square-dotted fs-1 mb-3 d-block"></i>
+                    <h2 class="fw-bold mb-0">Nueva Bodega</h2>
+                    <p class="opacity-75 mb-0">Configure un nuevo punto de almacenaje</p>
+                </div>
+
+                <div class="form-container">
+                    <form method="post" id="bodega-form">
+                        {% csrf_token %}
+                        
+                        <div class="mb-4">
+                            <label for="nombre" class="form-label">Nombre de la Unidad</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-0"><i class="bi bi-buildings text-muted"></i></span>
+                                <input type="text" name="nombre" id="nombre" 
+                                       class="form-control form-control-lg border-0 bg-light" 
+                                       placeholder="Ej: Bodega Central, Local 2..."
+                                       autocomplete="off">
+                            </div>
+                            <div id="nombre-feedback" class="form-text text-muted mt-2">
+                                Evite usar nombres que ya existan en el sistema.
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-3">
+                            <button type="submit" class="btn btn-primary btn-create">
+                                <i class="bi bi-check-circle-fill me-2"></i>Confirmar Registro
+                            </button>
+                            <a href="{% url 'crear_bodega' %}" class="btn btn-link text-muted text-decoration-none fw-bold">
+                                <i class="bi bi-arrow-left"></i> Volver al Listado
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="text-center mt-4">
+                <p class="text-muted small">Importadora Tushar &copy; 2026 - Gestión Logística</p>
+            </div>
+        </div>
     </div>
-    <button type="submit" class="btn btn-success mt-3">Crear</button>
-</form>
+</div>
+
+<script>
+    // Siguiendo tu instrucción de no forzar campos obligatorios en el HTML
+    document.addEventListener("DOMContentLoaded", function() {
+        const formInputs = document.querySelectorAll('#bodega-form input');
+        formInputs.forEach(input => {
+            input.removeAttribute('required');
+        });
+    });
+</script>
 {% endblock %}

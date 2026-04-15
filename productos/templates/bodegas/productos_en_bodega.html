@@ -1,25 +1,157 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
-{% block title %}Productos en Bodega{% endblock %}
+{% block title %}Inventario: {{ bodega.nombre }}{% endblock %}
 
 {% block content %}
-<h1>Productos en Bodega: {{ bodega.nombre }}</h1>
+<style>
+    /* Contenedor para manejar grandes volúmenes de datos */
+    .inventory-container {
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        overflow: hidden;
+    }
 
-<table class="table table-striped">
-    <thead>
-        <tr>
-            <th>Producto</th>
-            <th>Cantidad</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for inventario in inventarios %}
-        <tr>
-            <td>{{ inventario.producto.nombre }}</td>
-            <td>{{ inventario.cantidad }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-<a href="{% url 'lista_bodegas' %}" class="btn btn-primary">Volver a Bodegas</a>
+    /* Tabla con scroll y cabecera fija */
+    .table-scroll {
+        max-height: 70vh; /* Altura máxima para no romper la pantalla */
+        overflow-y: auto;
+    }
+
+    .table-pos thead th {
+        position: sticky;
+        top: 0;
+        background-color: #212529;
+        color: white;
+        z-index: 10;
+        border: none;
+        padding: 15px;
+    }
+
+    .table-pos td {
+        padding: 12px 15px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    /* Buscador Estilo Panel de Control */
+    .search-panel {
+        background: #f8f9fa;
+        border-radius: 12px;
+        padding: 20px;
+        border: 1px solid #e9ecef;
+    }
+
+    .counter-badge {
+        font-size: 1rem;
+        padding: 8px 15px;
+        border-radius: 8px;
+        background: #e7f1ff;
+        color: #0d6efd;
+        font-weight: bold;
+    }
+</style>
+
+<div class="container-fluid py-4 px-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="fw-bold text-dark mb-1">
+                <i class="bi bi-box-seam text-primary me-2"></i>{{ bodega.nombre }}
+            </h1>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="{% url 'lista_bodegas' %}">Bodegas</a></li>
+                    <li class="breadcrumb-item active">Productos en existencia</li>
+                </ol>
+            </nav>
+        </div>
+        <div class="text-end">
+            <span class="counter-badge border border-primary">
+                <i class="bi bi-list-check me-2"></i>Artículos: <span id="item-count">{{ inventarios|length }}</span>
+            </span>
+        </div>
+    </div>
+
+    <div class="search-panel mb-4 shadow-sm">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text bg-white border-end-0 text-muted">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" id="liveSearch" class="form-control border-start-0" 
+                           placeholder="Buscar por código, nombre o código de barras...">
+                </div>
+            </div>
+            <div class="col-md-4 text-end">
+                <a href="{% url 'lista_bodegas' %}" class="btn btn-outline-secondary btn-lg">
+                    <i class="bi bi-arrow-left me-2"></i>Volver
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="inventory-container">
+        <div class="table-scroll">
+            <table class="table table-hover mb-0 table-pos" id="productosTable">
+                <thead>
+                    <tr>
+                        <th style="width: 15%;">Código</th>
+                        <th style="width: 50%;">Nombre del Producto</th>
+                        <th style="width: 20%;">Código de Barra</th>
+                        <th class="text-center" style="width: 15%;">Stock</th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryBody">
+                    {% for inventario in inventarios %}
+                    <tr class="producto-row">
+                        <td class="fw-bold text-primary">{{ inventario.producto.codigo }}</td>
+                        <td class="text-dark">{{ inventario.producto.nombre }}</td>
+                        <td class="text-muted small">
+                            <i class="bi bi-upc me-1"></i>{{ inventario.producto.codigo_barra|default:"-" }}
+                        </td>
+                        <td class="text-center">
+                            <span class="badge {% if inventario.cantidad <= 0 %}bg-danger{% else %}bg-success{% endif %} fs-6 px-3">
+                                {{ inventario.cantidad|floatformat:0|intcomma }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center py-5 text-muted">
+                            <i class="bi bi-archive fs-1 d-block mb-3"></i>
+                            Esta bodega está vacía.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================
+    // 🔍 BUSCADOR EN VIVO ULTRA-RÁPIDO
+    // ==========================
+    document.getElementById('liveSearch').addEventListener('input', function() {
+        const query = this.value.toLowerCase().trim();
+        const rows = document.querySelectorAll('.producto-row');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            // Buscamos en toda la fila (Código, Nombre, Barra)
+            const text = row.innerText.toLowerCase();
+            if (text.includes(query)) {
+                row.style.display = "";
+                visibleCount++;
+            } else {
+                row.style.display = "none";
+            }
+        });
+
+        // Actualizamos el contador dinámicamente
+        document.getElementById('item-count').innerText = visibleCount;
+    });
+</script>
 {% endblock %}

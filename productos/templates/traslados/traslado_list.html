@@ -1,59 +1,118 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
-{% block title %}Listado de Traslados{% endblock %}
+{% block title %}Historial de Traslados | Importadora Tushar{% endblock %}
 
 {% block content %}
-<h1>Listado de Traslados</h1>
+<style>
+    .filter-card { background: #f8f9fa; border: none; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .table-container { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .table thead th { background-color: #212529; color: white; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; border: none; }
+    .table tbody td { font-size: 0.9rem; vertical-align: middle; border-bottom: 1px solid #eee; }
+    .badge-id { font-family: monospace; background: #e9ecef; color: #495057; }
+    .text-money { font-weight: 600; color: #198754; }
+    .sticky-filters { position: sticky; top: 10px; z-index: 100; }
+</style>
 
-<!-- Filtro por fecha -->
-<form method="GET" action="{% url 'traslado_list' %}" class="mb-3">
-    <div class="row">
-        <div class="col-md-4">
-            <input type="date" name="fecha" class="form-control" value="{{ fecha }}">
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-0">Historial de Traslados</h2>
+            <p class="text-muted small">Registro detallado de movimientos entre bodegas</p>
         </div>
-        <div class="col-md-2">
-            <button type="submit" class="btn btn-primary">Filtrar</button>
+        <div class="text-end">
+            <span class="badge bg-primary px-3 py-2">Total en Rango: ${{ total_general|floatformat:0|intcomma }}</span>
         </div>
     </div>
-</form>
 
-{% if traslados %}
-<table class="table table-bordered">
-    <thead>
-        <tr>
-            <th>Producto</th>
-            <th>Bodega Origen</th>
-            <th>Bodega Destino</th>
-            <th>Cantidad</th>
-            <th>Precio Costo</th>
-            <th>Total</th>
-            <th>Fecha</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for traslado in traslados %}
-        <tr>
-            <td>{{ traslado.producto_nombre }}</td>
-            <td>{{ traslado.producto_codigo }}</td>
-            <td>{{ traslado.bodega_origen.nombre }}</td>
-            <td>{{ traslado.bodega_destino.nombre }}</td>
-            <td>{{ traslado.cantidad }}</td>
-            <td>${{ traslado.precio_costo|floatformat:2 }}</td>
-            <td>${{ traslado.total_fila|floatformat:2 }}</td>
-            <td>{{ traslado.fecha_traslado|date:"d M Y, h:i a" }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-    <tfoot>
-        <tr>
-            <td colspan="5" class="text-end"><strong>Total trasladado:</strong></td>
-            <td colspan="2"><strong>${{ total_general|floatformat:2 }}</strong></td>
-        </tr>
-    </tfoot>
-</table>
-{% else %}
-<p class="text-warning">No se encontraron traslados para la fecha seleccionada.</p>
-{% endif %}
+    <div class="card filter-card mb-4 sticky-filters">
+        <div class="card-body p-3">
+            <form method="GET" action="{% url 'traslado_list' %}" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="small fw-bold text-muted">Desde:</label>
+                    <input type="date" name="fecha_inicio" class="form-control form-control-sm" value="{{ request.GET.fecha_inicio }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="small fw-bold text-muted">Hasta:</label>
+                    <input type="date" name="fecha_fin" class="form-control form-control-sm" value="{{ request.GET.fecha_fin }}">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted">Origen:</label>
+                    <select name="origen" class="form-select form-select-sm">
+                        <option value="">Todas...</option>
+                        {% for b in bodegas %}
+                        <option value="{{ b.id }}" {% if request.GET.origen == b.id|stringformat:"s" %}selected{% endif %}>{{ b.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted">Destino:</label>
+                    <select name="destino" class="form-select form-select-sm">
+                        <option value="">Todas...</option>
+                        {% for b in bodegas %}
+                        <option value="{{ b.id }}" {% if request.GET.destino == b.id|stringformat:"s" %}selected{% endif %}>{{ b.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted">Buscar Producto:</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="q" class="form-control" placeholder="Nombre/Cod/Barra..." value="{{ request.GET.q }}">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-filter"></i></button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if traslados %}
+    <div class="table-container">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Fecha y Hora</th>
+                        <th>Código</th>
+                        <th>Producto</th>
+                        <th>Origen</th>
+                        <th><i class="bi bi-arrow-right"></i> Destino</th>
+                        <th class="text-center">Cant.</th>
+                        <th class="text-end">Costo Unit.</th>
+                        <th class="text-end pe-3">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for traslado in traslados %}
+                    <tr>
+                        <td class="ps-3 text-muted" style="white-space: nowrap;">
+                            {{ traslado.fecha_traslado|date:"d/m/Y" }} <br>
+                            <small>{{ traslado.fecha_traslado|date:"h:i a" }}</small>
+                        </td>
+                        <td><span class="badge badge-id">{{ traslado.producto_codigo }}</span></td>
+                        <td>
+                            <div class="fw-bold">{{ traslado.producto_nombre }}</div>
+                            <small class="text-muted"><i class="bi bi-upc"></i> {{ traslado.producto_codigo_barra|default:"---" }}</small>
+                        </td>
+                        <td><span class="text-danger small"><i class="bi bi-house-door"></i></span> {{ traslado.bodega_origen.nombre }}</td>
+                        <td><span class="text-success small"><i class="bi bi-house-door-fill"></i></span> {{ traslado.bodega_destino.nombre }}</td>
+                        <td class="text-center fw-bold">{{ traslado.cantidad|floatformat:0|intcomma }}</td>
+                        <td class="text-end">${{ traslado.precio_costo|floatformat:0|intcomma }}</td>
+                        <td class="text-end pe-3 text-money">${{ traslado.total_fila|floatformat:0|intcomma }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="text-center py-5 bg-white rounded shadow-sm">
+        <i class="bi bi-search text-muted display-1"></i>
+        <h4 class="mt-3 text-muted">No hay registros que coincidan con los filtros</h4>
+        <a href="{% url 'traslado_list' %}" class="btn btn-outline-primary btn-sm mt-2">Limpiar Filtros</a>
+    </div>
+    {% endif %}
+</div>
 
 {% endblock %}
-

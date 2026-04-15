@@ -232,11 +232,35 @@ def asignar_producto(request, producto_id):
 
 
 # Vista para crear bodegas
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from .models import Bodega  # Asegúrate de que la ruta del modelo sea correcta
+
 def crear_bodega(request):
     if request.method == 'POST':
-        nombre = request.POST['nombre']
-        Bodega.objects.create(nombre=nombre)
-        return redirect('lista_bodegas')
+        # Usamos .get() para evitar errores si el campo viene vacío y .strip() para quitar espacios extra
+        nombre = request.POST.get('nombre', '').strip()
+
+        # 1. Validar que no esté vacío (por si el usuario borró el texto)
+        if not nombre:
+            messages.warning(request, "Por favor, ingresa un nombre para la bodega.")
+            return render(request, 'bodegas/crear_bodega.html')
+
+        # 2. Validar duplicados (__iexact hace que no importe si es mayúscula o minúscula)
+        if Bodega.objects.filter(nombre__iexact=nombre).exists():
+            messages.error(request, f"Error: La bodega '{nombre}' ya existe en el sistema.")
+            return render(request, 'bodegas/crear_bodega.html')
+
+        # 3. Si pasa las validaciones, se crea
+        try:
+            Bodega.objects.create(nombre=nombre)
+            messages.success(request, f"Bodega '{nombre}' creada exitosamente.")
+            return redirect('lista_bodegas')
+        except Exception as e:
+            messages.error(request, f"Ocurrió un error inesperado: {e}")
+            return render(request, 'bodegas/crear_bodega.html')
+
+    # Si es GET, simplemente mostramos el formulario
     return render(request, 'bodegas/crear_bodega.html')
 
 # Vista para listar bodegas
@@ -259,53 +283,72 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from .models import Producto, Bodega, Inventario, Traslado
 
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.db.models import Q
+from .models import Producto, Bodega, Inventario, Traslado
+
 def realizar_traslado(request):
-    query = request.GET.get('q', '')  # Obtener término de búsqueda
+    query = request.GET.get('q', '').strip()  # Término de búsqueda
     producto_id = request.GET.get('producto_id')  # Producto seleccionado
 
     productos = None
     producto_seleccionado = None
-    inventarios = []  # Lista de inventarios del producto
+    inventarios = []
     bodegas = Bodega.objects.all()
 
+    # 1. Lógica de Búsqueda (Mejorada para incluir código de barras)
     if query:
-        # Buscar productos por coincidencia en nombre o código
         productos = Producto.objects.filter(
-            Q(nombre__icontains=query) | Q(codigo__icontains=query)
-        )
+            Q(nombre__icontains=query) | 
+            Q(codigo__icontains=query) |
+            Q(codigo_barra__icontains=query)
+        )[:15]  # Limitamos a 15 para no saturar la UI
 
+    # 2. Selección de Producto
     if producto_id:
-        # Obtener el producto seleccionado por ID
         producto_seleccionado = get_object_or_404(Producto, id=producto_id)
-        # Obtener los inventarios del producto seleccionado en todas las bodegas
         inventarios = Inventario.objects.filter(producto=producto_seleccionado)
 
+    # 3. Procesar el Traslado (POST)
     if request.method == 'POST':
-        # Manejar el traslado
-        producto_id = request.POST.get('producto_id')
+        p_id = request.POST.get('producto_id')
         bodega_origen_id = request.POST.get('bodega_origen')
         bodega_destino_id = request.POST.get('bodega_destino')
-        cantidad = int(request.POST.get('cantidad'))
+        cantidad_str = request.POST.get('cantidad', '0')
+        
+        # Validaciones básicas de integridad
+        if bodega_origen_id == bodega_destino_id:
+            messages.error(request, "La bodega de origen y destino no pueden ser la misma.")
+            return redirect(f"{request.path}?producto_id={p_id}")
 
-        producto = get_object_or_404(Producto, id=producto_id)
+        try:
+            cantidad = int(cantidad_str)
+            if cantidad <= 0:
+                raise ValueError()
+        except ValueError:
+            messages.error(request, "Ingrese una cantidad válida mayor a cero.")
+            return redirect(f"{request.path}?producto_id={p_id}")
+
+        producto = get_object_or_404(Producto, id=p_id)
         bodega_origen = get_object_or_404(Bodega, id=bodega_origen_id)
         bodega_destino = get_object_or_404(Bodega, id=bodega_destino_id)
 
-        # Verificar inventario en la bodega de origen
-        inventario_origen = Inventario.objects.filter(producto=producto, bodega=bodega_origen).first()
-        if not inventario_origen or inventario_origen.cantidad < cantidad:
-            messages.error(request, "No hay suficiente cantidad en la bodega de origen.")
-            return redirect('realizar_traslado')
+        # Verificar stock disponible
+        inv_origen = Inventario.objects.filter(producto=producto, bodega=bodega_origen).first()
+        if not inv_origen or inv_origen.cantidad < cantidad:
+            messages.error(request, f"Stock insuficiente en {bodega_origen.nombre}. Disponible: {inv_origen.cantidad if inv_origen else 0}")
+            return redirect(f"{request.path}?producto_id={p_id}")
 
-        # Actualizar inventarios
-        inventario_origen.cantidad -= cantidad
-        inventario_origen.save()
+        # Ejecutar movimiento de inventario
+        inv_origen.cantidad -= cantidad
+        inv_origen.save()
 
-        inventario_destino, created = Inventario.objects.get_or_create(producto=producto, bodega=bodega_destino)
-        inventario_destino.cantidad += cantidad
-        inventario_destino.save()
+        inv_destino, created = Inventario.objects.get_or_create(producto=producto, bodega=bodega_destino)
+        inv_destino.cantidad += cantidad
+        inv_destino.save()
 
-        # Registrar el traslado
+        # Registrar historial de traslado
         Traslado.objects.create(
             producto=producto,
             producto_nombre=producto.nombre,
@@ -317,8 +360,7 @@ def realizar_traslado(request):
             precio_costo=producto.precio_costo
         )
 
-        # Redirigir a la vista de inventario de la bodega destino
-        messages.success(request, "Traslado realizado correctamente.")
+        messages.success(request, f"Traslado exitoso: {cantidad} unidades de '{producto.nombre}' enviadas a {bodega_destino.nombre}.")
         return redirect('productos_en_bodega', bodega_id=bodega_destino.id)
 
     return render(request, 'traslados/realizar_traslado.html', {
@@ -326,6 +368,7 @@ def realizar_traslado(request):
         'producto_seleccionado': producto_seleccionado,
         'inventarios': inventarios,
         'bodegas': bodegas,
+        'query': query
     })
 
 
@@ -358,35 +401,76 @@ from .models import Traslado
 from datetime import datetime, time
 from django.utils.timezone import make_aware
 
+from django.shortcuts import render
+from .models import Traslado, Bodega
+from django.db.models import Q, Sum, F
+from datetime import datetime, time
+from django.utils.timezone import make_aware
+
+from django.shortcuts import render
+from .models import Traslado, Bodega
+from django.db.models import Q
+from datetime import datetime, time
+from django.utils.timezone import make_aware
+
 def traslado_list(request):
-    fecha = request.GET.get('fecha')
-    traslados = []
+    # 1. Obtener parámetros de los filtros
+    fecha_inicio = request.GET.get('fecha_inicio')
+    fecha_fin = request.GET.get('fecha_fin')
+    origen_id = request.GET.get('origen')
+    destino_id = request.GET.get('destino')
+    query = request.GET.get('q', '').strip()
 
-    if fecha:
+    # 2. Queryset base (Corregido order_by)
+    traslados = Traslado.objects.all().select_related('bodega_origen', 'bodega_destino').order_by('-fecha_traslado')
+
+    # 3. Filtro por Rango de Fechas
+    if fecha_inicio and fecha_fin:
         try:
-            fecha_obj = datetime.strptime(fecha, '%Y-%m-%d')
-            inicio_dia = make_aware(datetime.combine(fecha_obj, time.min))
-            fin_dia = make_aware(datetime.combine(fecha_obj, time.max))
-            traslados = Traslado.objects.filter(fecha_traslado__range=(inicio_dia, fin_dia))
+            inicio_obj = datetime.strptime(fecha_inicio, '%Y-%m-%d')
+            fin_obj = datetime.strptime(fecha_fin, '%Y-%m-%d')
+            
+            inicio_aware = make_aware(datetime.combine(inicio_obj, time.min))
+            fin_aware = make_aware(datetime.combine(fin_obj, time.max))
+            
+            traslados = traslados.filter(fecha_traslado__range=(inicio_aware, fin_aware))
         except ValueError:
-            traslados = []
-            fecha = None
-    else:
-        traslados = Traslado.objects.all()
+            pass
 
-    # Calcular total por fila y total general
+    # 4. Filtro por Bodega Origen
+    if origen_id:
+        traslados = traslados.filter(bodega_origen_id=origen_id)
+
+    # 5. Filtro por Bodega Destino
+    if destino_id:
+        traslados = traslados.filter(bodega_destino_id=destino_id)
+
+    # 6. Filtro por Búsqueda de Texto
+    if query:
+        traslados = traslados.filter(
+            Q(producto_nombre__icontains=query) | 
+            Q(producto_codigo__icontains=query) | 
+            Q(producto_codigo_barra__icontains=query)
+        )
+
+    # 7. Calcular Totales para la vista
     for traslado in traslados:
         traslado.total_fila = traslado.precio_costo * traslado.cantidad
 
     total_general = sum(t.total_fila for t in traslados)
 
+    # Datos para los selectores
+    bodegas = Bodega.objects.all()
+
     context = {
         'traslados': traslados,
-        'fecha': fecha,
+        'bodegas': bodegas,
         'total_general': total_general,
+        'query': query,
+        'fecha_inicio': fecha_inicio,
+        'fecha_fin': fecha_fin,
     }
     return render(request, 'traslados/traslado_list.html', context)
-
 
 
 from django.shortcuts import get_object_or_404, redirect
