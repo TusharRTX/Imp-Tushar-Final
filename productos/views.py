@@ -578,8 +578,16 @@ from django.contrib import messages
 from django.core.serializers.json import DjangoJSONEncoder
 from .models import Bodega, Inventario, Producto, VentaBodega 
 
+import json
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.core.serializers.json import DjangoJSONEncoder
+from django.utils.dateparse import parse_date
+from django.utils.timezone import localtime
+from .models import Producto, Bodega, Inventario, VentaBodega
+
 def ventas_bodega(request):
-    # 1. Preparar datos (Eliminamos filter cantidad__gt=0 para permitir vender lo que está en cero)
+    # 1. Preparar datos
     bodegas = Bodega.objects.exclude(nombre__iexact="Local")
     inventarios = Inventario.objects.select_related('producto').values(
         'producto__id',
@@ -623,26 +631,23 @@ def ventas_bodega(request):
             
             producto = get_object_or_404(Producto, id=producto_id)
             
-            # Buscamos el inventario en esa bodega, si no existe lo crea con cantidad 0
+            # Actualización de Stock (Permite negativos)
             inventario, created = Inventario.objects.get_or_create(
                 producto=producto, 
                 bodega=bodega,
                 defaults={'cantidad': 0}
             )
 
-            # --- LA CLAVE: No validamos stock, simplemente restamos ---
-            # 1. Descontar de la bodega específica (puede quedar negativo)
             inventario.cantidad -= cantidad_vender
             inventario.save()
 
-            # 2. Descontar de la cantidad total del producto (para mantener sincronía)
             if producto.cantidad_total is not None:
                 producto.cantidad_total -= cantidad_vender
             else:
                 producto.cantidad_total = -cantidad_vender
             producto.save()
 
-            # 3. Registrar log de venta
+            # Registro de Log
             VentaBodega.objects.create(
                 producto=producto,
                 producto_nombre=producto.nombre,
@@ -652,7 +657,7 @@ def ventas_bodega(request):
                 precio_costo=precio_venda
             )
 
-        messages.success(request, "Venta procesada. El stock se ha ajustado correctamente.")
+        messages.success(request, "Venta procesada exitosamente.")
         return redirect('logs_ventas_bodega')
 
     return render(request, 'ventas/ventas_bodega.html', {
@@ -660,20 +665,67 @@ def ventas_bodega(request):
         'productos_json': json.dumps(productos, cls=DjangoJSONEncoder), 
     })
 
+# def logs_ventas_bodega(request):
+#     fecha = request.GET.get("fecha")
+#     ventas = VentaBodega.objects.all().order_by("-fecha_venta")
+
+#     if fecha:
+#         fecha_parsed = parse_date(fecha)
+#         ventas = [venta for venta in ventas if localtime(venta.fecha_venta).date() == fecha_parsed]
+
+#     total_general = sum([venta.total() for venta in ventas])
+
+#     return render(request, 'ventas/logs_ventas_bodega.html', {
+#         'logs': ventas,
+#         'fecha': fecha,
+#         'total_general': total_general,
+#     })
+
+from django.utils.timezone import make_aware
+from datetime import datetime, time
 
 def logs_ventas_bodega(request):
-    fecha = request.GET.get("fecha")
-    ventas = VentaBodega.objects.all().order_by("-fecha_venta")
+    fecha_inicio = request.GET.get("fecha_inicio")
+    fecha_fin = request.GET.get("fecha_fin")
+    bodega_id = request.GET.get("bodega")
+    query = request.GET.get("q")
 
-    if fecha:
-        fecha_parsed = parse_date(fecha)
-        ventas = [venta for venta in ventas if localtime(venta.fecha_venta).date() == fecha_parsed]
+    ventas = VentaBodega.objects.all().select_related('bodega', 'producto').order_by("-fecha_venta")
 
-    total_general = sum([venta.total() for venta in ventas])
+    # 1. Filtro por Rango de Fechas (Copiando la lógica que sí te funciona en Traslados)
+    if fecha_inicio and fecha_fin:
+        try:
+            inicio_obj = datetime.strptime(fecha_inicio, '%Y-%m-%d')
+            fin_obj = datetime.strptime(fecha_fin, '%Y-%m-%d')
+            
+            # Esto convierte la fecha a "Hoy a las 00:00" y "Hoy a las 23:59" 
+            # con la zona horaria correcta de Chile (Aware)
+            inicio_aware = make_aware(datetime.combine(inicio_obj, time.min))
+            fin_aware = make_aware(datetime.combine(fin_obj, time.max))
+            
+            ventas = ventas.filter(fecha_venta__range=(inicio_aware, fin_aware))
+        except ValueError:
+            pass
+
+    # 2. Filtro por Bodega
+    if bodega_id and bodega_id.strip():
+        ventas = ventas.filter(bodega_id=bodega_id)
+
+    # 3. Búsqueda por Texto (Nombre, Código o Barra)
+    if query and query.strip():
+        ventas = ventas.filter(
+            Q(producto_nombre__icontains=query) | 
+            Q(producto_codigo__icontains=query) |
+            Q(producto__codigo_barra__icontains=query)
+        )
+
+    # Cálculo del total
+    total_general = sum(venta.total() for venta in ventas)
+    bodegas = Bodega.objects.exclude(nombre__iexact="Local")
 
     return render(request, 'ventas/logs_ventas_bodega.html', {
         'logs': ventas,
-        'fecha': fecha,
+        'bodegas': bodegas,
         'total_general': total_general,
     })
 

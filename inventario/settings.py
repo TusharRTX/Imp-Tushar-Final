@@ -142,11 +142,16 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
+# USE_I18N = True
+
+# USE_TZ = True
+# TIME_ZONE = 'America/Santiago'  # o la que uses
+
+# settings.py
+TIME_ZONE = 'America/Santiago' # O tu zona horaria actual
 USE_I18N = True
-
-USE_TZ = True
-TIME_ZONE = 'America/Santiago'  # o la que uses
-
+USE_L10N = True
+USE_TZ = True  # <--- PRUEBA CAMBIANDO ESTO A FALSE TEMPORALMENTE
 
 
 
