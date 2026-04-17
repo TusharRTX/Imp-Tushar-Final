@@ -1,210 +1,297 @@
 {% extends 'base.html' %}
 {% block content %}
+<style>
+    /* Notificaciones Toast */
+    .toast-container { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 2000; pointer-events: none; }
+    .custom-toast { 
+        background: #198754; color: white; padding: 12px 25px; border-radius: 8px; 
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2); margin-bottom: 10px;
+        animation: slideDown 0.4s ease-out, fadeOut 0.5s 8s forwards;
+        display: flex; align-items: center; gap: 10px; font-weight: 600;
+    }
+    @keyframes slideDown { from { transform: translateY(-30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="fw-bold text-primary">🧾 Venta Local (POS)</h2>
-        <span class="badge bg-primary fs-6">Venta #{{ venta_id }}</span>
-    </div>
+    /* Layout POS */
+    .pos-container { display: flex; gap: 20px; height: 82vh; }
+    .pos-left { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .pos-right { width: 380px; display: flex; flex-direction: column; gap: 15px; }
 
+    /* Tabla y Componentes */
+    .product-scroll { flex: 1; overflow-y: auto; background: white; border-radius: 12px; border: 1px solid #dee2e6; shadow: inset 0 0 5px rgba(0,0,0,0.05); }
+    .table thead th { background: #212529; color: white; font-size: 0.85rem; text-transform: uppercase; padding: 12px; }
+    
+    .price-badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+    .bg-detalle { background: #e7f1ff; color: #0d6efd; }
+    .bg-mayor { background: #fff3cd; color: #856404; }
+    .bg-manual { background: #f8d7da; color: #721c24; }
+
+    .summary-card { background: #f8f9fa; border-radius: 12px; padding: 20px; border: 1px solid #dee2e6; }
+    .total-big { font-size: 2.8rem; font-weight: 800; color: #0d6efd; letter-spacing: -1px; }
+
+    .payment-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .btn-payment { 
+        height: 60px; font-size: 0.8rem; font-weight: bold; border: 2px solid #dee2e6; 
+        transition: all 0.2s; background: white;
+    }
+    .btn-payment.active { border-color: #0d6efd; background-color: #e7f1ff; color: #0d6efd; transform: scale(1.02); }
+
+    /* Resultados de búsqueda */
+    #resultados { position: absolute; z-index: 1050; width: 100%; top: 55px; max-height: 300px; overflow-y: auto; }
+</style>
+
+<div class="toast-container">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="custom-toast {% if message.tags == 'error' %}bg-danger{% endif %}">
+                <span>{% if message.tags == 'success' %}✅{% else %}⚠️{% endif %}</span>
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+
+<div class="container-fluid mt-3">
     <form method="post" id="pos-form">
         {% csrf_token %}
-
-        <div class="card shadow-lg mb-4 border-0">
-            <div class="card-body">
-                <div class="input-group input-group-lg mb-2">
-                    <span class="input-group-text bg-white border-end-0">🔍</span>
-                    <input type="text" id="scanner" 
-                           class="form-control border-start-0" 
-                           placeholder="Escanea o escribe nombre..." 
-                           autocomplete="off" autofocus>
+        <div class="pos-container">
+            
+            <div class="pos-left">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="fw-bold m-0 text-dark">Venta #{{ siguiente_id }}</h3>
+                    <div class="position-relative w-50">
+                        <div class="input-group input-group-lg shadow-sm">
+                            <span class="input-group-text bg-white border-end-0 text-muted">🔍</span>
+                            <input type="text" id="scanner" class="form-control border-start-0" 
+                                   placeholder="Escanea código de barra o busca por nombre..." autofocus autocomplete="off">
+                        </div>
+                        <div id="resultados" class="list-group shadow"></div>
+                    </div>
                 </div>
 
-                <div id="resultados" class="list-group mb-3 shadow-sm" style="position: absolute; z-index: 1000; width: 90%;"></div>
-
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
-                        <thead class="table-primary">
+                <div class="product-scroll">
+                    <table class="table table-hover align-middle m-0">
+                        <thead>
                             <tr>
-                                <th>Producto</th>
-                                <th style="width:120px;">Cantidad</th>
-                                <th style="width:150px;">Precio</th>
-                                <th style="width:150px;">Tipo</th>
-                                <th>Subtotal</th>
-                                <th></th>
+                                <th class="ps-3">Producto / Códigos</th>
+                                <th class="text-center" style="width: 140px;">Cantidad</th>
+                                <th class="text-center" style="width: 180px;">Tipo Precio</th>
+                                <th class="text-end" style="width: 130px;">Unitario</th>
+                                <th class="text-end pe-3" style="width: 140px;">Subtotal</th>
+                                <th style="width: 50px;"></th>
                             </tr>
                         </thead>
-                        <tbody id="tabla"></tbody>
+                        <tbody id="tabla-carrito">
+                            </tbody>
                     </table>
                 </div>
+            </div>
 
-                <div class="text-end mt-4">
-                    <h3 class="fw-bold text-primary">Total: $<span id="total">0</span></h3>
+            <div class="pos-right">
+                <div class="summary-card shadow-sm">
+                    <div class="d-flex justify-content-between text-muted small mb-1">
+                        <span>Subtotal Neto:</span>
+                        <span id="txt-subtotal" class="fw-bold">$0</span>
+                    </div>
+                    <div class="d-flex justify-content-between text-danger small mb-2">
+                        <span>Descuento Aplicado:</span>
+                        <span id="txt-descuento">-$0</span>
+                    </div>
+                    <div class="text-center border-top pt-3">
+                        <div class="total-big" id="txt-total">$0</div>
+                        <span class="text-muted fw-bold small text-uppercase">Total Final</span>
+                    </div>
                 </div>
-            </div>
-        </div>
 
-        <div class="card shadow-sm mb-4 border-0">
-            <div class="card-body">
-                <label class="form-label fw-bold">Tipo de Pago</label>
-                <select name="tipo_pago" class="form-select form-select-lg">
-                    <option value="efectivo_boleta">Efectivo Boleta</option>
-                    <option value="tarjeta">Tarjeta</option>
-                    <option value="efectivo_sin_boleta">Efectivo Sin Boleta</option>
-                    <option value="factura_tarjeta">Factura Tarjeta</option>
-                    <option value="factura_efectivo">Factura Efectivo</option>
-                    <option value="transferencia">Transferencia</option>
-                </select>
-            </div>
-        </div>
+                <div class="bg-white p-3 rounded border shadow-sm">
+                    <label class="form-label fw-bold small text-primary mb-1">AJUSTAR TOTAL (DESCUENTO)</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light">$</span>
+                        <input type="number" id="input-total-manual" class="form-control form-control-lg fw-bold border-primary text-primary" placeholder="Monto final...">
+                    </div>
+                </div>
 
-        <input type="hidden" name="productos_json" id="productos_json">
-        <div class="d-grid">
-            <button type="submit" class="btn btn-primary btn-lg shadow py-3 fw-bold">💳 Finalizar Venta</button>
+                <div class="flex-grow-1">
+                    <label class="form-label fw-bold small text-muted mb-2">MÉTODO DE PAGO</label>
+                    <div class="payment-grid">
+                        <button type="button" class="btn btn-payment shadow-sm" onclick="setPago('efectivo_boleta', this)"><span>💵</span>Efe. Boleta</button>
+                        <button type="button" class="btn btn-payment shadow-sm" onclick="setPago('tarjeta', this)"><span>💳</span>Tarjeta</button>
+                        <button type="button" class="btn btn-payment shadow-sm" onclick="setPago('efectivo_sin_boleta', this)"><span>💸</span>S/ Boleta</button>
+                        <button type="button" class="btn btn-payment shadow-sm" onclick="setPago('transferencia', this)"><span>📱</span>Transf.</button>
+                        <button type="button" class="btn btn-payment shadow-sm" onclick="setPago('factura_efectivo', this)"><span>📄</span>Fac. Efe.</button>
+                        <button type="button" class="btn btn-payment shadow-sm" onclick="setPago('factura_tarjeta', this)"><span>🏧</span>Fac. Tarj.</button>
+                    </div>
+                    <input type="hidden" name="tipo_pago" id="tipo_pago" value="efectivo_boleta">
+                </div>
+
+                <input type="hidden" name="productos_json" id="productos_json">
+                <input type="hidden" name="v_subtotal" id="v_subtotal">
+                <input type="hidden" name="v_total" id="v_total">
+                <input type="hidden" name="v_descuento" id="v_descuento">
+
+                <button type="submit" id="btn-finalizar" class="btn btn-primary btn-lg w-100 py-3 fw-bold shadow">
+                    FINALIZAR VENTA (ENTER)
+                </button>
+            </div>
         </div>
     </form>
 </div>
 
 <script>
 const productosPOS = JSON.parse('{{ productos_json|escapejs }}');
-const tabla = document.getElementById("tabla");
-const resultadosDiv = document.getElementById("resultados");
-const scannerInput = document.getElementById("scanner");
 let carrito = [];
+const scanner = document.getElementById('scanner');
+const resultados = document.getElementById('resultados');
+const tabla = document.getElementById('tabla-carrito');
 
-// 🔥 MEJORA ESCÁNER: Evita que el "Enter" de la pistola se dispare antes de leer todo el código
-let timer;
-scannerInput.addEventListener("keydown", function(e) {
-    if (e.key === "Enter") {
-        e.preventDefault();
-        const codigo = this.value.trim();
-        if (!codigo) return;
+// --- ⚡ LÓGICA DE TECLADO (ENTER) ---
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+        // 1. Si el scanner tiene texto, que Enter procese el escaneo
+        if (document.activeElement === scanner && scanner.value.trim() !== "") {
+            return; // Deja que el evento de scanner lo maneje
+        }
         
-        // Buscamos el producto
-        let producto = productosPOS.find(p => 
-            (p.producto__codigo_barra === codigo) || (p.producto__codigo === codigo)
-        );
-
-        if (producto) {
-            agregar(producto);
-            this.value = "";
-            resultadosDiv.innerHTML = "";
-        } else {
-            // Si no lo encuentra por código exacto, quizás es el inicio de un nombre
-            console.log("Código no encontrado directamente");
+        // 2. Si el carrito tiene algo y no estamos escribiendo en otro input
+        if (carrito.length > 0 && document.activeElement.tagName !== 'INPUT') {
+            e.preventDefault();
+            document.getElementById('pos-form').submit();
         }
     }
 });
 
-// BÚSQUEDA MANUAL
-scannerInput.addEventListener("input", function() {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-        const query = this.value.toLowerCase().trim();
-        resultadosDiv.innerHTML = "";
-        if (query.length < 2) return;
+// Escáner y Búsqueda
+scanner.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        const code = this.value.trim();
+        const prod = productosPOS.find(p => p.barra === code || p.codigo === code);
+        if (prod) {
+            agregar(prod);
+            this.value = '';
+            resultados.innerHTML = '';
+        }
+    }
+});
 
-        let resultados = productosPOS.filter(p => 
-            p.producto__nombre.toLowerCase().includes(query) || 
-            p.producto__codigo.toLowerCase().includes(query) ||
-            (p.producto__codigo_barra && p.producto__codigo_barra.includes(query))
-        );
-
-        resultados.slice(0, 10).forEach(p => {
-            let item = document.createElement("button");
-            item.type = "button";
-            item.className = "list-group-item list-group-item-action";
-            item.innerHTML = `
-                <div class="d-flex justify-content-between">
-                    <strong>${p.producto__nombre}</strong>
-                    <span class="badge ${p.cantidad <= 0 ? 'bg-danger' : 'bg-primary'}">Stock: ${p.cantidad}</span>
-                </div>`;
-            item.onclick = () => {
-                agregar(p);
-                resultadosDiv.innerHTML = "";
-                scannerInput.value = "";
-                scannerInput.focus();
-            };
-            resultadosDiv.appendChild(item);
-        });
-    }, 150); // Pequeño delay para no saturar mientras escribes
+scanner.addEventListener('input', function() {
+    const q = this.value.toLowerCase().trim();
+    resultados.innerHTML = '';
+    if (q.length < 2) return;
+    const filtered = productosPOS.filter(p => p.nombre.toLowerCase().includes(q) || p.codigo.toLowerCase().includes(q) || (p.barra && p.barra.includes(q))).slice(0, 8);
+    filtered.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2';
+        btn.innerHTML = `<div><b>${p.nombre}</b><br><small class="text-muted">${p.codigo} | Stock: ${p.stock}</small></div> <span class="badge bg-primary">$${p.precio_detalle}</span>`;
+        btn.onclick = () => { agregar(p); scanner.value = ''; resultados.innerHTML = ''; scanner.focus(); };
+        resultados.appendChild(btn);
+    });
 });
 
 function agregar(p) {
-    let ex = carrito.find(x => x.id == p.producto__id);
+    const ex = carrito.find(item => item.id === p.id);
     if (ex) {
         ex.cantidad++;
     } else {
         carrito.push({
-            id: p.producto__id,
-            nombre: p.producto__nombre,
-            cantidad: 1,
-            stock: p.cantidad,
-            precio: parseFloat(p.producto__precio_detalle || 0),
-            tipo: "detalle",
-            precio_detalle: parseFloat(p.producto__precio_detalle || 0),
-            precio_mayor: parseFloat(p.producto__precio_mayor || 0)
+            id: p.id,
+            nombre: p.nombre,
+            codigo: p.codigo,
+            barra: p.barra || 'N/A',
+            precio: p.precio_detalle,
+            precio_detalle: p.precio_detalle,
+            precio_mayor: p.precio_mayor,
+            tipo_precio: 'detalle',
+            cantidad: 1
         });
     }
     render();
+    scanner.focus();
 }
 
 function render() {
-    tabla.innerHTML = "";
-    let total = 0;
-    carrito.forEach((p, i) => {
-        let subtotal = p.cantidad * p.precio;
-        total += subtotal;
+    tabla.innerHTML = '';
+    let subtotalVenta = 0;
+    
+    carrito.forEach((item, index) => {
+        const sub = item.precio * item.cantidad;
+        subtotalVenta += sub;
+        
         tabla.innerHTML += `
-        <tr>
-            <td>${p.nombre}</td>
-            <td>
-                <input type="number" class="form-control text-center" 
-                    value="${p.cantidad}" min="1" 
-                    onchange="cambiarCantidad(${i}, this.value)">
-            </td>
-            <td>
-                <input type="number" class="form-control text-end" value="${p.precio}" onchange="cambiarPrecio(${i}, this.value)">
-            </td>
-            <td>
-                <select class="form-select" onchange="cambiarTipo(${i}, this.value)">
-                    <option value="detalle" ${p.tipo=='detalle'?'selected':''}>Detalle</option>
-                    <option value="mayor" ${p.tipo=='mayor'?'selected':''}>Mayor</option>
-                    <option value="custom" ${p.tipo=='custom'?'selected':''}>Manual</option>
-                </select>
-            </td>
-            <td class="fw-bold text-primary">$${subtotal.toLocaleString()}</td>
-            <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminar(${i})">✕</button></td>
-        </tr>`;
+            <tr class="ps-3">
+                <td class="ps-3">
+                    <div class="fw-bold text-dark">${item.nombre}</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">Cod: ${item.codigo} | Barra: ${item.barra}</div>
+                </td>
+                <td>
+                    <div class="input-group input-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" onclick="updateCant(${index}, -1)">-</button>
+                        <input type="text" class="form-control text-center bg-light fw-bold" value="${item.cantidad}" readonly>
+                        <button type="button" class="btn btn-outline-secondary" onclick="updateCant(${index}, 1)">+</button>
+                    </div>
+                </td>
+                <td>
+                    <select class="form-select form-select-sm fw-bold" onchange="updateTipoPrecio(${index}, this.value)">
+                        <option value="detalle" ${item.tipo_precio === 'detalle' ? 'selected' : ''}>Detalle</option>
+                        <option value="mayor" ${item.tipo_precio === 'mayor' ? 'selected' : ''}>Mayor</option>
+                        <option value="manual" ${item.tipo_precio === 'manual' ? 'selected' : ''}>Manual</option>
+                    </select>
+                </td>
+                <td class="text-end">
+                    <input type="number" class="form-control form-control-sm text-end fw-bold" 
+                           value="${item.precio}" 
+                           ${item.tipo_precio !== 'manual' ? 'readonly' : ''} 
+                           oninput="updatePrecioManual(${index}, this.value)">
+                </td>
+                <td class="text-end pe-3 fw-bold text-primary">$${sub.toLocaleString()}</td>
+                <td><button type="button" class="btn btn-sm text-danger" onclick="eliminar(${index})">✕</button></td>
+            </tr>`;
     });
-    document.getElementById("total").innerText = total.toLocaleString();
-    document.getElementById("productos_json").value = JSON.stringify(carrito);
+
+    let totalVenta = subtotalVenta;
+    let descuentoVenta = 0;
+    const manual = parseFloat(document.getElementById('input-total-manual').value);
+    
+    if (!isNaN(manual) && manual > 0) {
+        totalVenta = manual;
+        descuentoVenta = subtotalVenta - totalVenta;
+    }
+
+    document.getElementById('txt-subtotal').innerText = `$${subtotalVenta.toLocaleString()}`;
+    document.getElementById('txt-total').innerText = `$${totalVenta.toLocaleString()}`;
+    document.getElementById('txt-descuento').innerText = `-$${descuentoVenta.toLocaleString()}`;
+    
+    document.getElementById('productos_json').value = JSON.stringify(carrito);
+    document.getElementById('v_subtotal').value = subtotalVenta;
+    document.getElementById('v_total').value = totalVenta;
+    document.getElementById('v_descuento').value = descuentoVenta;
 }
 
-function cambiarCantidad(i, val) {
-    val = parseInt(val);
-    if (val < 1) val = 1;
-    carrito[i].cantidad = val;
+function updateCant(i, d) { carrito[i].cantidad += d; if (carrito[i].cantidad < 1) return eliminar(i); render(); }
+function eliminar(i) { carrito.splice(i, 1); render(); scanner.focus(); }
+
+function updateTipoPrecio(i, tipo) {
+    carrito[i].tipo_precio = tipo;
+    if (tipo === 'detalle') carrito[i].precio = carrito[i].precio_detalle;
+    else if (tipo === 'mayor') carrito[i].precio = carrito[i].precio_mayor;
     render();
 }
 
-function cambiarPrecio(i, val) {
-    carrito[i].precio = parseFloat(val);
-    carrito[i].tipo = "custom";
+function updatePrecioManual(i, valor) {
+    carrito[i].precio = parseFloat(valor) || 0;
     render();
 }
 
-function cambiarTipo(i, tipo) {
-    let p = carrito[i];
-    p.tipo = tipo;
-    if (tipo === "detalle") p.precio = p.precio_detalle;
-    else if (tipo === "mayor") p.precio = p.precio_mayor;
-    render();
+document.getElementById('input-total-manual').addEventListener('input', render);
+
+function setPago(tipo, btn) {
+    document.getElementById('tipo_pago').value = tipo;
+    document.querySelectorAll('.btn-payment').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
 }
 
-function eliminar(i) {
-    carrito.splice(i, 1);
-    render();
-}
+// Inicialización
+document.querySelector('.btn-payment').click();
 </script>
 {% endblock %}

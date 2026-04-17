@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow border-0">
+                <div class="card-header bg-warning py-3">
+                    <h4 class="mb-0 fw-bold text-dark"><i class="bi bi-pencil-square"></i> Editar Venta Local #{{ venta.id }}</h4>
+                </div>
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="card-body">
+                        <div class="alert alert-info small">
+                            <i class="bi bi-info-circle"></i> Al cambiar la cantidad, el sistema ajustará automáticamente el inventario en la <strong>Bodega Local</strong>.
+                        </div>
+
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th style="width: 120px;">Cantidad</th>
+                                    <th class="text-end">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for detalle in venta.detalles.all %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold">{{ detalle.producto_nombre }}</div>
+                                        <small class="text-muted">${{ detalle.precio_unitario|floatformat:0|intcomma }} c/u</small>
+                                    </td>
+                                    <td>
+                                        <input type="number" name="cant_{{ detalle.id }}" 
+                                               class="form-control fw-bold input-cantidad" 
+                                               value="{{ detalle.cantidad }}" min="1"
+                                               data-precio="{{ detalle.precio_unitario }}">
+                                    </td>
+                                    <td class="text-end fw-bold text-primary">
+                                        $<span class="subtotal-linea">{{ detalle.subtotal|floatformat:0 }}</span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+
+                        <hr>
+                        
+                        <div class="row justify-content-end">
+                            <div class="col-md-5">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>Descuento ($):</span>
+                                    <input type="number" name="descuento" id="inputDescuento" 
+                                           class="form-control form-control-sm w-50 text-end" 
+                                           value="{{ venta.descuento|floatformat:0 }}">
+                                </div>
+                                <div class="d-flex justify-content-between fs-5 fw-bold">
+                                    <span>TOTAL:</span>
+                                    <span class="text-success" id="totalFinal">${{ venta.total|floatformat:0|intcomma }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-footer d-flex justify-content-between bg-light">
+                        <a href="{% url 'admin_central' %}" class="btn btn-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-success fw-bold">GUARDAR CAMBIOS</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Lógica para actualizar totales en tiempo real
+    const inputs = document.querySelectorAll('.input-cantidad');
+    const inputDesc = document.getElementById('inputDescuento');
+
+    function recalcular() {
+        let nuevoTotal = 0;
+        document.querySelectorAll('tr').forEach(fila => {
+            const input = fila.querySelector('.input-cantidad');
+            if (input) {
+                const precio = parseFloat(input.dataset.precio);
+                const cant = parseInt(input.value) || 0;
+                const sub = precio * cant;
+                fila.querySelector('.subtotal-linea').textContent = sub.toLocaleString('es-CL');
+                nuevoTotal += sub;
+            }
+        });
+        const desc = parseFloat(inputDesc.value) || 0;
+        document.getElementById('totalFinal').textContent = '$' + (nuevoTotal - desc).toLocaleString('es-CL');
+    }
+
+    inputs.forEach(i => i.addEventListener('input', recalcular));
+    inputDesc.addEventListener('input', recalcular);
+</script>
+{% endblock %}

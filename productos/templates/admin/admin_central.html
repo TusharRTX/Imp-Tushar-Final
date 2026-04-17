@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Panel de Control Admin | Importadora Tushar{% endblock %}
+
+{% block content %}
+<style>
+    .nav-pills .nav-link { color: #555; fw-bold; border-radius: 8px; margin-right: 5px; border: 1px solid #dee2e6; }
+    .nav-pills .nav-link.active { background-color: #2c3e50 !important; border-color: #2c3e50; }
+    .filter-card { background: #f8f9fa; border-radius: 12px; border: 1px solid #e9ecef; }
+    .table-container { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .table thead th { background-color: #2c3e50; color: white; font-size: 0.8rem; text-transform: uppercase; }
+    .badge-pago { padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
+    .bg-efectivo { background: #d1e7dd; color: #0f5132; }
+    .bg-tarjeta { background: #cfe2ff; color: #084298; }
+    .text-money { font-weight: 600; color: #198754; }
+</style>
+
+<div class="container-fluid py-4">
+    
+    <div class="text-center mb-4">
+        <h2 class="fw-bold"><i class="bi bi-shield-lock text-warning"></i> Centro de Administración</h2>
+        <p class="text-muted">Selecciona el módulo que deseas gestionar</p>
+    </div>
+
+    <ul class="nav nav-pills justify-content-center mb-4 shadow-sm p-2 bg-white rounded" id="adminTab" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" id="local-tab" data-bs-toggle="pill" data-bs-target="#local" type="button"><i class="bi bi-shop"></i> Ventas Local</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="bodega-tab" data-bs-toggle="pill" data-bs-target="#bodega" type="button"><i class="bi bi-box-seam"></i> Ventas Bodega</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="traslados-tab" data-bs-toggle="pill" data-bs-target="#traslados" type="button"><i class="bi bi-arrow-left-right"></i> Traslados</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="stock-tab" data-bs-toggle="pill" data-bs-target="#stock" type="button"><i class="bi bi-plus-circle"></i> Agrego Stock</button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="adminTabContent">
+        
+        <div class="tab-pane fade show active" id="local" role="tabpanel">
+            <div class="card filter-card mb-4">
+                <div class="card-body">
+                    <form method="GET" class="row g-2 align-items-end">
+                        <input type="hidden" name="tab" value="local">
+                        <div class="col-md-1">
+                            <label class="small fw-bold">ID:</label>
+                            <input type="text" name="vl_id" class="form-control form-control-sm" value="{{ filtros.vl_id|default:'' }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small fw-bold">Producto/Código/Barra:</label>
+                            <input type="text" name="vl_q" class="form-control form-control-sm" placeholder="Buscar..." value="{{ filtros.vl_q|default:'' }}">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="small fw-bold">Desde:</label>
+                            <input type="date" name="fecha_inicio" class="form-control form-control-sm" value="{{ filtros.fecha_inicio|default:'' }}">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="small fw-bold">Hasta:</label>
+                            <input type="date" name="fecha_fin" class="form-control form-control-sm" value="{{ filtros.fecha_fin|default:'' }}">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-primary btn-sm w-100">FILTRAR VENTAS</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="table-container shadow">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">ID / Fecha</th>
+                            <th>Productos</th>
+                            <th class="text-center">Cant.</th>
+                            <th class="text-center">Pago</th>
+                            <th class="text-end">Total</th>
+                            <th class="text-center bg-warning text-dark">ADMIN</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for venta in ventas %}
+                        <tr>
+                            <td class="ps-3">
+                                <span class="badge bg-light text-dark border">#{{ venta.id }}</span><br>
+                                <small class="text-muted">{{ venta.fecha|date:"d/m/y H:i" }}</small>
+                            </td>
+                            <td>
+                                {% with primero=venta.detalles.all|first %}
+                                    <div class="fw-bold small">{{ primero.producto_nombre }}</div>
+                                    <small class="text-muted">COD: {{ primero.producto_codigo }}</small>
+                                {% endwith %}
+                                
+                                {% if venta.detalles.count > 1 %}
+                                    <div class="mt-1">
+                                        <button class="btn btn-sm btn-outline-primary py-0 px-2" data-bs-toggle="modal" data-bs-target="#modalVenta{{ venta.id }}">
+                                            <i class="bi bi-eye"></i> +{{ venta.detalles.count|add:"-1" }} más
+                                        </button>
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td class="text-center fw-bold">{{ venta.detalles.all.0.cantidad }}</td>
+                            <td class="text-center">
+                                <span class="badge-pago {% if 'efectivo' in venta.tipo_pago %}bg-efectivo{% elif 'tarjeta' in venta.tipo_pago %}bg-tarjeta{% else %}bg-secondary{% endif %}">
+                                    {{ venta.get_tipo_pago_display }}
+                                </span>
+                            </td>
+                            <td class="text-end text-money">${{ venta.total|floatformat:0|intcomma }}</td>
+                            <td class="text-center bg-light">
+                                <div class="d-flex justify-content-center gap-1">
+                                    <a href="{% url 'editar_venta_local' venta.id %}" class="btn btn-warning btn-sm"><i class="bi bi-pencil-square"></i></a>
+                                    <a href="{% url 'anular_venta_local' venta.id %}" class="btn btn-danger btn-sm" onclick="return confirm('¿Anular venta y devolver stock?')"><i class="bi bi-trash3"></i></a>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <div class="modal fade" id="modalVenta{{ venta.id }}" tabindex="-1">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content">
+                                    <div class="modal-header bg-dark text-white">
+                                        <h5 class="modal-title">Detalle Venta #{{ venta.id }}</h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        {% for detalle in venta.detalles.all %}
+                                        <div class="d-flex justify-content-between border-bottom py-2">
+                                            <div>
+                                                <div class="fw-bold">{{ detalle.producto_nombre }}</div>
+                                                <small class="text-muted">COD: {{ detalle.producto_codigo }}</small>
+                                            </div>
+                                            <div class="text-end">
+                                                <div class="fw-bold">Cant: {{ detalle.cantidad }}</div>
+                                                <div class="text-success">${{ detalle.subtotal|floatformat:0|intcomma }}</div>
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+        </div>
+
+        <div class="tab-pane fade" id="bodega">...</div>
+        <div class="tab-pane fade" id="traslados">...</div>
+        <div class="tab-pane fade" id="stock">...</div>
+
+    </div>
+</div>
+
+<script>
+    // Script para mantener la pestaña activa después de filtrar
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab');
+        if (tab) {
+            const tabBtn = document.querySelector(`#${tab}-tab`);
+            if (tabBtn) tabBtn.click();
+        }
+    });
+</script>
+{% endblock %}

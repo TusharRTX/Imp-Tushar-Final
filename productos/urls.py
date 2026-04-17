@@ -35,9 +35,23 @@ urlpatterns = [
     path('ventas/bodega/', views.ventas_bodega, name='ventas_bodega'),
     path('ventas/bodega/logs/', views.logs_ventas_bodega, name='logs_ventas_bodega'),
 
+    path('ventas/logs-local/', views.logs_venta_local, name='logs_venta_local'),
+
     path('stock/agregar/', views.agregar_stock, name='agregar_stock'),
     path('stock/historial/', views.historial_stock, name='historial_stock'),
     path('api/obtener-stock/<int:producto_id>/', views.obtener_stock_producto, name='obtener_stock_producto'),
+
+
+    path('panel-admin/', views.admin_central, name='admin_central'),
+    
+    # Acciones de anulación
+    path('panel-admin/anular-local/<int:pk>/', views.anular_venta_local, name='anular_venta_local'),
+    path('panel-admin/anular-bodega/<int:pk>/', views.anular_venta_bodega, name='anular_venta_bodega'),
+    path('panel-admin/anular-traslado/<int:pk>/', views.anular_traslado, name='anular_traslado'),
+    path('panel-admin/anular-ingreso/<int:pk>/', views.anular_ingreso, name='anular_ingreso'),
+    
+    # Edición
+    path('panel-admin/editar-local/<int:pk>/', views.editar_venta_local, name='editar_venta_local'),
 
 
 ] 
