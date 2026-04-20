@@ -5,163 +5,257 @@
 
 {% block content %}
 <style>
-    .nav-pills .nav-link { color: #555; fw-bold; border-radius: 8px; margin-right: 5px; border: 1px solid #dee2e6; }
-    .nav-pills .nav-link.active { background-color: #2c3e50 !important; border-color: #2c3e50; }
-    .filter-card { background: #f8f9fa; border-radius: 12px; border: 1px solid #e9ecef; }
+    /* Estilos de la tabla y contenedores */
+    .filter-card { background: #f8f9fa; border: none; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
     .table-container { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
-    .table thead th { background-color: #2c3e50; color: white; font-size: 0.8rem; text-transform: uppercase; }
-    .badge-pago { padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
+    .table thead th { background-color: #2c3e50; color: white; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; border: none; padding: 12px; }
+    .table tbody td { font-size: 0.85rem; vertical-align: middle; border-bottom: 1px solid #eee; padding: 10px; }
+    
+    /* Badges y Colores */
+    .badge-id { font-family: monospace; background: #e9ecef; color: #495057; padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+    .text-money { font-weight: 600; color: #198754; }
+    .badge-pago { padding: 5px 10px; border-radius: 6px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; }
     .bg-efectivo { background: #d1e7dd; color: #0f5132; }
     .bg-tarjeta { background: #cfe2ff; color: #084298; }
-    .text-money { font-weight: 600; color: #198754; }
+    .bg-transferencia { background: #fff3cd; color: #856404; }
+    .bg-factura { background: #f8d7da; color: #842029; }
+
+    /* Pestañas */
+    .nav-pills .nav-link { color: #2c3e50; font-weight: 600; border: 1px solid #dee2e6; margin-right: 8px; border-radius: 10px; }
+    .nav-pills .nav-link.active { background-color: #2c3e50 !important; color: white; }
+    
+    .product-row { border-bottom: 1px dashed #eee; padding: 2px 0; }
+    .product-row:last-child { border-bottom: none; }
 </style>
 
 <div class="container-fluid py-4">
-    
-    <div class="text-center mb-4">
-        <h2 class="fw-bold"><i class="bi bi-shield-lock text-warning"></i> Centro de Administración</h2>
-        <p class="text-muted">Selecciona el módulo que deseas gestionar</p>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-0 text-dark">Panel Administrativo</h2>
+            <p class="text-muted small">Gestión total de operaciones y registros</p>
+        </div>
+
+        <div class="d-flex gap-3 text-end">
+            <div class="bg-white border rounded px-3 py-2 shadow-sm text-center">
+                <small class="text-muted fw-bold d-block small">TRANSACCIONES LOCAL</small>
+                <span class="fs-5 fw-bold text-dark">{{ cantidad_ventas }}</span>
+            </div>
+            <div class="bg-success text-white rounded px-4 py-2 shadow-sm text-center">
+                <small class="fw-bold d-block small" style="opacity: 0.9;">TOTAL RECAUDADO (FILTRADO)</small>
+                <span class="fs-5 fw-bold">${{ total_recaudado|floatformat:0|intcomma }}</span>
+            </div>
+        </div>
     </div>
 
-    <ul class="nav nav-pills justify-content-center mb-4 shadow-sm p-2 bg-white rounded" id="adminTab" role="tablist">
+    <ul class="nav nav-pills mb-4" id="adminTabs" role="tablist">
         <li class="nav-item">
-            <button class="nav-link active" id="local-tab" data-bs-toggle="pill" data-bs-target="#local" type="button"><i class="bi bi-shop"></i> Ventas Local</button>
+            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-ventas-local"><i class="bi bi-shop"></i> Ventas Local</button>
         </li>
         <li class="nav-item">
-            <button class="nav-link" id="bodega-tab" data-bs-toggle="pill" data-bs-target="#bodega" type="button"><i class="bi bi-box-seam"></i> Ventas Bodega</button>
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-ventas-bodega"><i class="bi bi-box-seam"></i> Ventas Bodega</button>
         </li>
         <li class="nav-item">
-            <button class="nav-link" id="traslados-tab" data-bs-toggle="pill" data-bs-target="#traslados" type="button"><i class="bi bi-arrow-left-right"></i> Traslados</button>
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-traslados"><i class="bi bi-truck"></i> Traslados</button>
         </li>
         <li class="nav-item">
-            <button class="nav-link" id="stock-tab" data-bs-toggle="pill" data-bs-target="#stock" type="button"><i class="bi bi-plus-circle"></i> Agrego Stock</button>
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-stock"><i class="bi bi-plus-circle"></i> Agrego Stock</button>
         </li>
     </ul>
 
-    <div class="tab-content" id="adminTabContent">
-        
-        <div class="tab-pane fade show active" id="local" role="tabpanel">
-            <div class="card filter-card mb-4">
-                <div class="card-body">
-                    <form method="GET" class="row g-2 align-items-end">
-                        <input type="hidden" name="tab" value="local">
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="tab-ventas-local">
+            
+            <div class="card filter-card mb-4 shadow-sm">
+                <div class="card-body p-3">
+                    <form method="GET" action="." class="row g-2 align-items-end">
                         <div class="col-md-1">
-                            <label class="small fw-bold">ID:</label>
-                            <input type="text" name="vl_id" class="form-control form-control-sm" value="{{ filtros.vl_id|default:'' }}">
+                            <label class="small fw-bold text-muted">VENTA ID:</label>
+                            <input type="text" name="venta_id" class="form-control form-control-sm" placeholder="#" value="{{ filtros.venta_id|default:'' }}">
                         </div>
                         <div class="col-md-3">
-                            <label class="small fw-bold">Producto/Código/Barra:</label>
-                            <input type="text" name="vl_q" class="form-control form-control-sm" placeholder="Buscar..." value="{{ filtros.vl_q|default:'' }}">
+                            <label class="small fw-bold text-muted">BUSCAR PRODUCTO:</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                <input type="text" name="q" class="form-control" placeholder="Nombre, Código..." value="{{ filtros.q|default:'' }}">
+                            </div>
                         </div>
                         <div class="col-md-2">
-                            <label class="small fw-bold">Desde:</label>
+                            <label class="small fw-bold text-muted">DESDE:</label>
                             <input type="date" name="fecha_inicio" class="form-control form-control-sm" value="{{ filtros.fecha_inicio|default:'' }}">
                         </div>
                         <div class="col-md-2">
-                            <label class="small fw-bold">Hasta:</label>
+                            <label class="small fw-bold text-muted">HASTA:</label>
                             <input type="date" name="fecha_fin" class="form-control form-control-sm" value="{{ filtros.fecha_fin|default:'' }}">
                         </div>
                         <div class="col-md-2">
-                            <button type="submit" class="btn btn-primary btn-sm w-100">FILTRAR VENTAS</button>
+                            <label class="small fw-bold text-muted">PAGO:</label>
+                            <select name="tipo_pago" class="form-select form-select-sm">
+                                <option value="">Todos...</option>
+                                <option value="efectivo_boleta" {% if filtros.tipo_pago == 'efectivo_boleta' %}selected{% endif %}>Efectivo Boleta</option>
+                                <option value="tarjeta" {% if filtros.tipo_pago == 'tarjeta' %}selected{% endif %}>Tarjeta</option>
+                                <option value="transferencia" {% if filtros.tipo_pago == 'transferencia' %}selected{% endif %}>Transferencia</option>
+                                <option value="factura_efectivo" {% if filtros.tipo_pago == 'factura_efectivo' %}selected{% endif %}>Factura Efectivo</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-flex gap-1">
+                            <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-bold shadow-sm">FILTRAR</button>
+                            <a href="{% url 'admin_central' %}" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar"><i class="bi bi-arrow-counterclockwise"></i></a>
                         </div>
                     </form>
                 </div>
             </div>
 
+            {% if ventas %}
             <div class="table-container shadow">
-                <table class="table table-hover align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th class="ps-3">ID / Fecha</th>
-                            <th>Productos</th>
-                            <th class="text-center">Cant.</th>
-                            <th class="text-center">Pago</th>
-                            <th class="text-end">Total</th>
-                            <th class="text-center bg-warning text-dark">ADMIN</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for venta in ventas %}
-                        <tr>
-                            <td class="ps-3">
-                                <span class="badge bg-light text-dark border">#{{ venta.id }}</span><br>
-                                <small class="text-muted">{{ venta.fecha|date:"d/m/y H:i" }}</small>
-                            </td>
-                            <td>
-                                {% with primero=venta.detalles.all|first %}
-                                    <div class="fw-bold small">{{ primero.producto_nombre }}</div>
-                                    <small class="text-muted">COD: {{ primero.producto_codigo }}</small>
-                                {% endwith %}
-                                
-                                {% if venta.detalles.count > 1 %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">ID / Fecha</th>
+                                <th>Productos</th>
+                                <th class="text-center">Cant.</th>
+                                <th class="text-end">P. Unit.</th>
+                                <th class="text-center">Pago</th>
+                                <th class="text-end">Subtotal</th>
+                                <th class="text-end text-warning">Desc.</th>
+                                <th class="text-end">Total Pagado</th>
+                                <th class="text-center bg-light text-dark" style="width: 100px;">ACCIONES</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for venta in ventas %}
+                            <tr>
+                                <td class="ps-3">
+                                    <span class="badge-id text-primary">#{{ venta.id }}</span><br>
+                                    <small class="text-muted">{{ venta.fecha|date:"d/m/Y H:i" }}</small>
+                                </td>
+                                <td>
+                                    {% with primero=venta.detalles.all|first %}
+                                    <div class="product-row">
+                                        <div class="fw-bold text-dark">{{ primero.producto_nombre|truncatechars:35 }}</div>
+                                        <small class="text-muted">COD: {{ primero.producto_codigo }}</small>
+                                    </div>
+                                    {% endwith %}
+                                    
+                                    {% if venta.detalles.count > 1 %}
                                     <div class="mt-1">
-                                        <button class="btn btn-sm btn-outline-primary py-0 px-2" data-bs-toggle="modal" data-bs-target="#modalVenta{{ venta.id }}">
-                                            <i class="bi bi-eye"></i> +{{ venta.detalles.count|add:"-1" }} más
+                                        <button class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.7rem;" data-bs-toggle="modal" data-bs-target="#modalVenta{{ venta.id }}">
+                                            <i class="bi bi-eye"></i> +{{ venta.detalles.count|add:"-1" }} productos más
                                         </button>
                                     </div>
-                                {% endif %}
-                            </td>
-                            <td class="text-center fw-bold">{{ venta.detalles.all.0.cantidad }}</td>
-                            <td class="text-center">
-                                <span class="badge-pago {% if 'efectivo' in venta.tipo_pago %}bg-efectivo{% elif 'tarjeta' in venta.tipo_pago %}bg-tarjeta{% else %}bg-secondary{% endif %}">
-                                    {{ venta.get_tipo_pago_display }}
-                                </span>
-                            </td>
-                            <td class="text-end text-money">${{ venta.total|floatformat:0|intcomma }}</td>
-                            <td class="text-center bg-light">
-                                <div class="d-flex justify-content-center gap-1">
-                                    <a href="{% url 'editar_venta_local' venta.id %}" class="btn btn-warning btn-sm"><i class="bi bi-pencil-square"></i></a>
-                                    <a href="{% url 'anular_venta_local' venta.id %}" class="btn btn-danger btn-sm" onclick="return confirm('¿Anular venta y devolver stock?')"><i class="bi bi-trash3"></i></a>
-                                </div>
-                            </td>
-                        </tr>
-
-                        <div class="modal fade" id="modalVenta{{ venta.id }}" tabindex="-1">
-                            <div class="modal-dialog modal-dialog-centered">
-                                <div class="modal-content">
-                                    <div class="modal-header bg-dark text-white">
-                                        <h5 class="modal-title">Detalle Venta #{{ venta.id }}</h5>
-                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center fw-bold">{{ venta.detalles.all.0.cantidad }}</td>
+                                <td class="text-end text-muted small">${{ venta.detalles.all.0.precio_unitario|floatformat:0|intcomma }}</td>
+                                <td class="text-center">
+                                    <span class="badge-pago 
+                                        {% if 'efectivo' in venta.tipo_pago %}bg-efectivo
+                                        {% elif 'tarjeta' in venta.tipo_pago %}bg-tarjeta
+                                        {% elif 'transferencia' in venta.tipo_pago %}bg-transferencia
+                                        {% elif 'factura' in venta.tipo_pago %}bg-factura
+                                        {% else %}bg-secondary{% endif %}">
+                                        {{ venta.get_tipo_pago_display }}
+                                    </span>
+                                </td>
+                                <td class="text-end text-muted small">${{ venta.subtotal|floatformat:0|intcomma }}</td>
+                                <td class="text-end text-danger small">-${{ venta.descuento|floatformat:0|intcomma }}</td>
+                                <td class="text-end text-money fs-6">${{ venta.total|floatformat:0|intcomma }}</td>
+                                
+                                <td class="text-center bg-light">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <a href="{% url 'editar_venta_local' venta.id %}" class="btn btn-warning btn-sm py-0 px-2 shadow-sm" title="Editar">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </a>
+                                        <a href="{% url 'anular_venta_local' venta.id %}" class="btn btn-danger btn-sm py-0 px-2 shadow-sm" 
+                                           onclick="return confirm('¿Seguro que deseas ANULAR la venta #{{ venta.id }}? El stock se devolverá al local.')" title="Anular">
+                                            <i class="bi bi-trash3"></i>
+                                        </a>
                                     </div>
-                                    <div class="modal-body">
-                                        {% for detalle in venta.detalles.all %}
-                                        <div class="d-flex justify-content-between border-bottom py-2">
-                                            <div>
-                                                <div class="fw-bold">{{ detalle.producto_nombre }}</div>
-                                                <small class="text-muted">COD: {{ detalle.producto_codigo }}</small>
-                                            </div>
-                                            <div class="text-end">
-                                                <div class="fw-bold">Cant: {{ detalle.cantidad }}</div>
-                                                <div class="text-success">${{ detalle.subtotal|floatformat:0|intcomma }}</div>
+                                </td>
+                            </tr>
+
+                            <div class="modal fade" id="modalVenta{{ venta.id }}" tabindex="-1">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content border-0 shadow">
+                                        <div class="modal-header bg-dark text-white">
+                                            <h5 class="modal-title fs-6">Detalle Transacción #{{ venta.id }}</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body p-0">
+                                            <ul class="list-group list-group-flush">
+                                                {% for detalle in venta.detalles.all %}
+                                                <li class="list-group-item d-flex justify-content-between align-items-center py-2">
+                                                    <div>
+                                                        <div class="fw-bold small">{{ detalle.producto_nombre }}</div>
+                                                        <small class="text-muted">COD: {{ detalle.producto_codigo }} | Cant: {{ detalle.cantidad }}</small>
+                                                    </div>
+                                                    <div class="text-end text-success fw-bold small">
+                                                        ${{ detalle.subtotal|floatformat:0|intcomma }}
+                                                    </div>
+                                                </li>
+                                                {% endfor %}
+                                            </ul>
+                                        </div>
+                                        <div class="modal-footer bg-light p-2">
+                                            <div class="w-100 d-flex justify-content-between px-2">
+                                                <span class="small">Total Final:</span>
+                                                <span class="fw-bold text-dark">${{ venta.total|floatformat:0|intcomma }}</span>
                                             </div>
                                         </div>
-                                        {% endfor %}
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
+
+                <div class="card-footer bg-white border-top p-3">
+                    <nav>
+                        <ul class="pagination pagination-sm justify-content-center mb-0">
+                            {% if ventas.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page=1{% for key, value in filtros.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">« Primera</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ ventas.previous_page_number }}{% for key, value in filtros.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">Anterior</a>
+                                </li>
+                            {% endif %}
+
+                            <li class="page-item active"><span class="page-link px-3">Página {{ ventas.number }} de {{ ventas.paginator.num_pages }}</span></li>
+
+                            {% if ventas.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ ventas.next_page_number }}{% for key, value in filtros.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">Siguiente</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ ventas.paginator.num_pages }}{% for key, value in filtros.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">Última »</a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+            {% else %}
+            <div class="text-center py-5 bg-white rounded shadow-sm border">
+                <i class="bi bi-search text-muted display-1"></i>
+                <h4 class="mt-3 text-muted">No se encontraron registros</h4>
+                <p class="text-muted small">Prueba ajustando los filtros de fecha o búsqueda.</p>
+                <a href="{% url 'admin_central' %}" class="btn btn-primary btn-sm mt-2">Ver todas las ventas</a>
+            </div>
+            {% endif %}
         </div>
 
-        <div class="tab-pane fade" id="bodega">...</div>
-        <div class="tab-pane fade" id="traslados">...</div>
-        <div class="tab-pane fade" id="stock">...</div>
-
+        <div class="tab-pane fade" id="tab-ventas-bodega">
+            <div class="alert alert-info">Módulo de Bodega en desarrollo...</div>
+        </div>
+        <div class="tab-pane fade" id="tab-traslados">
+            <div class="alert alert-info">Módulo de Traslados en desarrollo...</div>
+        </div>
+        <div class="tab-pane fade" id="tab-stock">
+            <div class="alert alert-info">Módulo de Ingreso de Stock en desarrollo...</div>
+        </div>
     </div>
 </div>
-
-<script>
-    // Script para mantener la pestaña activa después de filtrar
-    document.addEventListener('DOMContentLoaded', function() {
-        const urlParams = new URLSearchParams(window.location.search);
-        const tab = urlParams.get('tab');
-        if (tab) {
-            const tabBtn = document.querySelector(`#${tab}-tab`);
-            if (tabBtn) tabBtn.click();
-        }
-    });
-</script>
 {% endblock %}

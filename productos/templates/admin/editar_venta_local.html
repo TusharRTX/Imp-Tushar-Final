@@ -2,98 +2,275 @@
 {% load humanize %}
 
 {% block content %}
-<div class="container py-5">
+<div class="container py-4">
     <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card shadow border-0">
-                <div class="card-header bg-warning py-3">
-                    <h4 class="mb-0 fw-bold text-dark"><i class="bi bi-pencil-square"></i> Editar Venta Local #{{ venta.id }}</h4>
-                </div>
-                <form method="POST">
-                    {% csrf_token %}
+        <div class="col-lg-10">
+            <form method="POST" id="formEditarVenta" onkeydown="return event.key != 'Enter';">
+                {% csrf_token %}
+                <div class="card shadow-lg border-0">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                        <h4 class="mb-0 fw-bold"><i class="bi bi-pencil-square"></i> Modificar Venta Local #{{ venta.id }}</h4>
+                        <span class="badge bg-warning text-dark fs-6">{{ venta.fecha|date:"d/m/Y H:i" }}</span>
+                    </div>
+                    
                     <div class="card-body">
-                        <div class="alert alert-info small">
-                            <i class="bi bi-info-circle"></i> Al cambiar la cantidad, el sistema ajustará automáticamente el inventario en la <strong>Bodega Local</strong>.
+                        <div class="row mb-4">
+                            <div class="col-md-12">
+                                <div class="p-3 bg-light rounded border">
+                                    <label class="fw-bold mb-2"><i class="bi bi-plus-circle-fill text-primary"></i> BUSCAR POR NOMBRE O CÓDIGO DE BARRA:</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                        <input type="text" id="buscarProducto" class="form-control" placeholder="Escanea el código o escribe nombre..." autocomplete="off">
+                                    </div>
+                                    <div id="resultadosBusqueda" class="list-group mt-1 shadow-sm d-none" style="position: absolute; z-index: 1000; width: 95%;"></div>
+                                </div>
+                            </div>
                         </div>
 
-                        <table class="table align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Producto</th>
-                                    <th style="width: 120px;">Cantidad</th>
-                                    <th class="text-end">Subtotal</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for detalle in venta.detalles.all %}
-                                <tr>
-                                    <td>
-                                        <div class="fw-bold">{{ detalle.producto_nombre }}</div>
-                                        <small class="text-muted">${{ detalle.precio_unitario|floatformat:0|intcomma }} c/u</small>
-                                    </td>
-                                    <td>
-                                        <input type="number" name="cant_{{ detalle.id }}" 
-                                               class="form-control fw-bold input-cantidad" 
-                                               value="{{ detalle.cantidad }}" min="1"
-                                               data-precio="{{ detalle.precio_unitario }}">
-                                    </td>
-                                    <td class="text-end fw-bold text-primary">
-                                        $<span class="subtotal-linea">{{ detalle.subtotal|floatformat:0 }}</span>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle" id="tablaDetalles">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th style="width: 130px;">Cantidad</th>
+                                        <th style="width: 160px;">Precio Unit.</th>
+                                        <th class="text-end" style="width: 150px;">Subtotal</th>
+                                        <th class="text-center"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for detalle in venta.detalles.all %}
+                                    <tr id="fila_{{ detalle.id }}">
+                                        <td>
+                                            <input type="hidden" name="detalle_id" value="{{ detalle.id }}">
+                                            <div class="fw-bold">{{ detalle.producto_nombre }}</div>
+                                            <small class="text-muted">COD: {{ detalle.producto_codigo }}</small>
+                                        </td>
+                                        <td>
+                                            <input type="number" name="cant_{{ detalle.id }}" class="form-control form-control-sm fw-bold input-recalc" value="{{ detalle.cantidad }}" min="1">
+                                        </td>
+                                        <td>
+                                            <div class="input-group input-group-sm">
+                                                <span class="input-group-text">$</span>
+                                                <input type="number" name="precio_{{ detalle.id }}" class="form-control input-recalc" value="{{ detalle.precio_unitario|floatformat:0 }}">
+                                            </div>
+                                        </td>
+                                        <td class="text-end fw-bold text-primary">
+                                            $<span class="subtotal-linea">{{ detalle.subtotal|floatformat:0 }}</span>
+                                        </td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-outline-danger btn-sm border-0" onclick="eliminarFila('fila_{{ detalle.id }}')">
+                                                <i class="bi bi-trash3-fill"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
 
-                        <hr>
-                        
-                        <div class="row justify-content-end">
-                            <div class="col-md-5">
-                                <div class="d-flex justify-content-between mb-2">
-                                    <span>Descuento ($):</span>
-                                    <input type="number" name="descuento" id="inputDescuento" 
-                                           class="form-control form-control-sm w-50 text-end" 
-                                           value="{{ venta.descuento|floatformat:0 }}">
+                        <hr class="my-4">
+
+                        <div class="row">
+                            <div class="col-md-7">
+                                <div class="alert alert-warning small border-0">
+                                    <i class="bi bi-exclamation-triangle-fill"></i> <strong>Nota:</strong> 
+                                    Al eliminar un producto, este se devolverá a la bodega Local. 
+                                    Al agregar uno nuevo, se descontará automáticamente al guardar.
                                 </div>
-                                <div class="d-flex justify-content-between fs-5 fw-bold">
-                                    <span>TOTAL:</span>
-                                    <span class="text-success" id="totalFinal">${{ venta.total|floatformat:0|intcomma }}</span>
+                            </div>
+                            <div class="col-md-5">
+                                <div class="card bg-light border-0">
+                                    <div class="card-body">
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span class="text-muted">Subtotal:</span>
+                                            <span class="fw-bold" id="txtSubtotal">$0</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center mb-3">
+                                            <span class="text-muted">Descuento ($):</span>
+                                            <input type="number" name="descuento" id="inputDescuento" class="form-control form-control-sm w-50 text-end fw-bold" value="{{ venta.descuento|floatformat:0 }}">
+                                        </div>
+                                        <div class="d-flex justify-content-between border-top pt-3">
+                                            <span class="h4 mb-0">TOTAL:</span>
+                                            <span class="h4 mb-0 text-success fw-bold" id="txtTotal">$0</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer d-flex justify-content-between bg-light">
-                        <a href="{% url 'admin_central' %}" class="btn btn-secondary">Cancelar</a>
-                        <button type="submit" class="btn btn-success fw-bold">GUARDAR CAMBIOS</button>
+
+                    <div class="card-footer bg-white d-flex justify-content-between py-3">
+                        <a href="{% url 'admin_central' %}" class="btn btn-outline-secondary px-4">Volver sin guardar</a>
+                        <button type="button" onclick="confirmarEnvio()" class="btn btn-success btn-lg px-5 fw-bold shadow">GUARDAR CAMBIOS</button>
                     </div>
-                </form>
-            </div>
+                </div>
+            </form>
         </div>
     </div>
 </div>
 
 <script>
-    // Lógica para actualizar totales en tiempo real
-    const inputs = document.querySelectorAll('.input-cantidad');
-    const inputDesc = document.getElementById('inputDescuento');
+    const productosDB = [
+        {% for p in productos %}
+        { id: "{{ p.id }}", nombre: "{{ p.nombre|escapejs }}", codigo: "{{ p.codigo|escapejs }}", p_detalle: {{ p.precio_detalle|default:0 }}, p_mayor: {{ p.precio_mayor|default:0 }} }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
 
-    function recalcular() {
-        let nuevoTotal = 0;
-        document.querySelectorAll('tr').forEach(fila => {
-            const input = fila.querySelector('.input-cantidad');
-            if (input) {
-                const precio = parseFloat(input.dataset.precio);
-                const cant = parseInt(input.value) || 0;
-                const sub = precio * cant;
-                fila.querySelector('.subtotal-linea').textContent = sub.toLocaleString('es-CL');
-                nuevoTotal += sub;
+    const buscarInput = document.getElementById('buscarProducto');
+    const resultados = document.getElementById('resultadosBusqueda');
+    const tabla = document.getElementById('tablaDetalles').getElementsByTagName('tbody')[0];
+    const formulario = document.getElementById('formEditarVenta');
+
+    // PREVENIR QUE LA PISTOLA MANDE EL FORMULARIO
+    buscarInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault(); // Evita que el Enter de la pistola envíe el form
+            
+            // Si hay un código exacto escrito, lo agregamos de una vez
+            const query = this.value.trim();
+            const productoExacto = productosDB.find(p => p.codigo === query);
+            if (productoExacto) {
+                agregarProductoNuevo(productoExacto);
             }
-        });
-        const desc = parseFloat(inputDesc.value) || 0;
-        document.getElementById('totalFinal').textContent = '$' + (nuevoTotal - desc).toLocaleString('es-CL');
+        }
+    });
+
+    // BUSCADOR EN TIEMPO REAL
+    buscarInput.addEventListener('input', function() {
+        const query = this.value.toLowerCase().trim();
+        resultados.innerHTML = '';
+        
+        if (query.length < 2) { 
+            resultados.classList.add('d-none'); 
+            return; 
+        }
+
+        // Verificamos si es un código de barras exacto (para agregar sin clic)
+        const exactMatch = productosDB.find(p => p.codigo.toLowerCase() === query);
+        if (exactMatch) {
+            agregarProductoNuevo(exactMatch);
+            return;
+        }
+
+        const filtrados = productosDB.filter(p => 
+            p.nombre.toLowerCase().includes(query) || 
+            p.codigo.toLowerCase().includes(query)
+        ).slice(0, 8);
+        
+        if (filtrados.length > 0) {
+            filtrados.forEach(p => {
+                const item = document.createElement('a');
+                item.href = "javascript:void(0)";
+                item.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
+                item.innerHTML = `
+                    <div>
+                        <div class="fw-bold">${p.nombre}</div>
+                        <small class="text-muted">Cod: ${p.codigo}</small>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-primary">D: $${p.p_detalle.toLocaleString()}</span>
+                        <span class="badge bg-info text-dark">M: $${p.p_mayor.toLocaleString()}</span>
+                    </div>
+                `;
+                item.onclick = () => agregarProductoNuevo(p);
+                resultados.appendChild(item);
+            });
+            resultados.classList.remove('d-none');
+        } else {
+            resultados.classList.add('d-none');
+        }
+    });
+
+    function agregarProductoNuevo(p) {
+        const tempId = Date.now();
+        const nuevaFila = `
+            <tr id="fila_new_${tempId}" class="table-info">
+                <td>
+                    <input type="hidden" name="nuevo_producto_id" value="${p.id}">
+                    <div class="fw-bold">${p.nombre} <span class="badge bg-success small">NUEVO</span></div>
+                    <small class="text-muted">COD: ${p.codigo}</small>
+                </td>
+                <td>
+                    <input type="number" name="nuevo_cant_${p.id}" class="form-control form-control-sm fw-bold input-recalc" value="1" min="1">
+                </td>
+                <td>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text">$</span>
+                        <input type="number" name="nuevo_precio_${p.id}" class="form-control input-recalc" value="${p.p_detalle}">
+                    </div>
+                </td>
+                <td class="text-end fw-bold text-primary">
+                    $<span class="subtotal-linea">${p.p_detalle}</span>
+                </td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-danger btn-sm border-0" onclick="eliminarFila('fila_new_${tempId}')">
+                        <i class="bi bi-x-circle-fill"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+        tabla.insertAdjacentHTML('beforeend', nuevaFila);
+        
+        // Limpiar buscador y ocultar resultados
+        buscarInput.value = '';
+        resultados.innerHTML = '';
+        resultados.classList.add('d-none');
+        
+        recalcularTodo();
+        
+        // Escuchar cambios en la nueva fila
+        const ultimaFila = tabla.lastElementChild;
+        ultimaFila.querySelectorAll('.input-recalc').forEach(i => i.addEventListener('input', recalcularTodo));
+        
+        // Devolver el foco al buscador por si se van a escanear más productos
+        buscarInput.focus();
     }
 
-    inputs.forEach(i => i.addEventListener('input', recalcular));
-    inputDesc.addEventListener('input', recalcular);
+    function eliminarFila(id) {
+        if(confirm('¿Seguro que quieres quitar este producto de la venta?')) {
+            document.getElementById(id).remove();
+            recalcularTodo();
+        }
+    }
+
+    function recalcularTodo() {
+        let subtotal = 0;
+        document.querySelectorAll('#tablaDetalles tbody tr').forEach(tr => {
+            const inputCant = tr.querySelector('input[name*="cant"]');
+            const inputPrecio = tr.querySelector('input[name*="precio"]');
+            
+            if (inputCant && inputPrecio) {
+                const cant = parseInt(inputCant.value) || 0;
+                const precio = parseFloat(inputPrecio.value) || 0;
+                const sub = cant * precio;
+                tr.querySelector('.subtotal-linea').textContent = sub.toLocaleString('es-CL');
+                subtotal += sub;
+            }
+        });
+
+        const desc = parseFloat(document.getElementById('inputDescuento').value) || 0;
+        document.getElementById('txtSubtotal').textContent = '$' + subtotal.toLocaleString('es-CL');
+        document.getElementById('txtTotal').textContent = '$' + (subtotal - desc).toLocaleString('es-CL');
+    }
+
+    function confirmarEnvio() {
+        if (confirm('¿Deseas guardar todos los cambios en esta venta e impactar el inventario?')) {
+            formulario.submit();
+        }
+    }
+
+    // Inicializar eventos
+    document.querySelectorAll('.input-recalc').forEach(i => i.addEventListener('input', recalcularTodo));
+    document.getElementById('inputDescuento').addEventListener('input', recalcularTodo);
+    
+    // Cerrar resultados si se hace clic fuera
+    document.addEventListener('click', function(event) {
+        if (!buscarInput.contains(event.target) && !resultados.contains(event.target)) {
+            resultados.classList.add('d-none');
+        }
+    });
+
+    recalcularTodo();
 </script>
 {% endblock %}

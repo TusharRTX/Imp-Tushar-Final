@@ -9,6 +9,8 @@ from django import template
 from django.shortcuts import get_object_or_404, render
 from .models import Producto, Inventario, Bodega
 from django.contrib import messages  # Importar messages correctamente
+# Busca esta línea al principio del archivo views.py
+from .models import VentaLocal, VentaLocalDetalle, Producto, Bodega, Inventario, LogMovimientoStock
 from django.shortcuts import get_object_or_404, render, redirect
 from .models import Producto, Inventario, Bodega
 from django.http import HttpResponseRedirect
@@ -997,56 +999,69 @@ from .models import (
 from django.core.paginator import Paginator # Importar esto al principio
 from django.db.models import Sum
 
-def admin_central(request):
-    # if not request.user.is_staff:
-    #     return redirect('home')
+from django.db.models import Q, Sum
+from django.core.paginator import Paginator
 
-    # --- FILTROS VENTA LOCAL ---
-    vl_q = request.GET.get('vl_q', '')
-    vl_id = request.GET.get('vl_id', '')
+def admin_central(request):
+    # 1. Capturar los datos exactamente como están en el HTML
+    q = request.GET.get('q', '')
+    venta_id = request.GET.get('venta_id', '')
     f_inicio = request.GET.get('fecha_inicio', '')
     f_fin = request.GET.get('fecha_fin', '')
     t_pago = request.GET.get('tipo_pago', '')
 
+    # DEBUG: Descomenta la siguiente línea para ver en tu consola si llegan los datos
+    # print(f"DEBUG: id={venta_id}, q={q}, inicio={f_inicio}, fin={f_fin}")
+
     ventas_list = VentaLocal.objects.prefetch_related('detalles').all().order_by('-fecha')
 
-    if vl_id:
-        ventas_list = ventas_list.filter(id=vl_id)
-    if vl_q:
+    # 2. Aplicar Filtros
+    if venta_id:
+        ventas_list = ventas_list.filter(id=venta_id)
+    
+    if q:
         ventas_list = ventas_list.filter(
-            Q(detalles__producto_nombre__icontains=vl_q) | 
-            Q(detalles__producto_codigo__icontains=vl_q) |
-            Q(detalles__producto_codigo_barra__icontains=vl_q)
+            Q(detalles__producto_nombre__icontains=q) | 
+            Q(detalles__producto_codigo__icontains=q) |
+            Q(detalles__producto_codigo_barra__icontains=q)
         ).distinct()
+
+    # FILTRO DE FECHAS MEJORADO
     if f_inicio:
-        ventas_list = ventas_list.filter(fecha__date__gte=f_inicio)
+        # Filtra desde el comienzo del día (00:00:00)
+        ventas_list = ventas_list.filter(fecha__gte=f_inicio)
+    
     if f_fin:
-        ventas_list = ventas_list.filter(fecha__date__lte=f_fin)
+        # IMPORTANTE: Si filtras por "2026-04-20", Django busca hasta las 00:00:00 
+        # de ese día, ignorando todas las ventas del resto del día. 
+        # Por eso le sumamos el final del día manualmente:
+        ventas_list = ventas_list.filter(fecha__lte=f"{f_fin} 23:59:59")
+        
     if t_pago:
         ventas_list = ventas_list.filter(tipo_pago=t_pago)
 
-    # Estadísticas rápidas para el Header del Admin
+    # 3. Estadísticas
     total_recaudado = ventas_list.aggregate(Sum('total'))['total__sum'] or 0
     cantidad_ventas = ventas_list.count()
 
-    # Paginación: 10 ventas por página
-    paginator = Paginator(ventas_list, 10)
+    # 4. Paginación de 20
+    paginator = Paginator(ventas_list, 5)
     page_number = request.GET.get('page')
     ventas_paginadas = paginator.get_page(page_number)
 
-    # (Aquí puedes repetir lógica similar para Bodega, Traslados e Ingresos si quieres paginarlos también)
+    # Resto de módulos
     ventas_bodega = VentaBodega.objects.all().order_by('-fecha_venta')[:10]
     traslados = Traslado.objects.all().order_by('-fecha_traslado')[:10]
     ingresos = LogMovimientoStock.objects.filter(tipo='INGRESO').order_by('-fecha')[:10]
 
     context = {
-        'ventas': ventas_paginadas, # Usamos 'ventas' para el template
+        'ventas': ventas_paginadas,
         'cantidad_ventas': cantidad_ventas,
         'total_recaudado': total_recaudado,
         'ventas_bodega': ventas_bodega,
         'traslados': traslados,
         'ingresos': ingresos,
-        'filtros': request.GET,
+        'filtros': request.GET, # Esto es vital para que el HTML no se limpie solo
     }
     return render(request, 'admin/admin_central.html', context)
 
@@ -1105,60 +1120,88 @@ def anular_ingreso(request, pk):
     return redirect('admin_central')
 
 
+from django.db import transaction
+from decimal import Decimal
+import json
+
 @transaction.atomic
 def editar_venta_local(request, pk):
     venta = get_object_or_404(VentaLocal, pk=pk)
-    # Buscamos la bodega local para ajustar el stock
     bodega_local = Bodega.objects.get(nombre__iexact="Local")
     
+    # Obtenemos todos los productos para el buscador del modal (puedes filtrar si tienes miles)
+    todos_los_productos = Producto.objects.all()
+
     if request.method == "POST":
-        nuevo_subtotal = Decimal('0.00')
+        # 1. Obtener datos del formulario
+        detalle_ids_enviados = request.POST.getlist('detalle_id') # IDs de detalles existentes
+        productos_nuevos_ids = request.POST.getlist('nuevo_producto_id') # IDs de productos nuevos
+        descuento = Decimal(request.POST.get('descuento', 0) or 0)
         
-        # Iteramos sobre los detalles actuales de la venta
-        for detalle in venta.detalles.all():
-            # Obtenemos la nueva cantidad enviada desde el formulario
-            campo_nombre = f'cant_{detalle.id}'
-            nueva_cant_str = request.POST.get(campo_nombre)
-            
-            if nueva_cant_str:
-                nueva_cant = int(nueva_cant_str)
+        # --- PASO A: PROCESAR DETALLES EXISTENTES Y ELIMINACIONES ---
+        detalles_actuales = venta.detalles.all()
+        
+        for detalle in detalles_actuales:
+            # Si el detalle actual NO está en lo que se envió, significa que se eliminó en el HTML
+            if str(detalle.id) not in detalle_ids_enviados:
+                # DEVOLVER STOCK COMPLETO
+                inv, _ = Inventario.objects.get_or_create(producto=detalle.producto, bodega=bodega_local)
+                inv.cantidad += detalle.cantidad
+                inv.save()
+                detalle.delete()
+            else:
+                # ACTUALIZAR EXISTENTE (Cantidad y Precio)
+                nueva_cant = int(request.POST.get(f'cant_{detalle.id}'))
+                nuevo_precio = Decimal(request.POST.get(f'precio_{detalle.id}'))
                 
-                if nueva_cant != detalle.cantidad:
-                    # CALCULAMOS LA DIFERENCIA
-                    # Si antes era 20 y ahora es 10 -> diferencia es +10 (vuelven al stock)
-                    # Si antes era 20 y ahora es 25 -> diferencia es -5 (salen del stock)
-                    diferencia = detalle.cantidad - nueva_cant
-                    
-                    # 1. Ajustar stock físico en la bodega
-                    inv, _ = Inventario.objects.get_or_create(
-                        producto=detalle.producto, 
-                        bodega=bodega_local,
-                        defaults={'cantidad': 0}
-                    )
+                # Ajustar Stock por diferencia
+                diferencia = detalle.cantidad - nueva_cant
+                if diferencia != 0:
+                    inv, _ = Inventario.objects.get_or_create(producto=detalle.producto, bodega=bodega_local)
                     inv.cantidad += diferencia
                     inv.save()
-                    
-                    # 2. Actualizar el detalle de la venta
-                    detalle.cantidad = nueva_cant
-                    detalle.save()
+                
+                detalle.cantidad = nueva_cant
+                detalle.precio_unitario = nuevo_precio
+                detalle.save()
+
+        # --- PASO B: AGREGAR PRODUCTOS NUEVOS ---
+        for p_id in productos_nuevos_ids:
+            cantidad_n = int(request.POST.get(f'nuevo_cant_{p_id}'))
+            precio_n = Decimal(request.POST.get(f'nuevo_precio_{p_id}'))
+            prod_obj = Producto.objects.get(id=p_id)
             
-            # Sumar al nuevo subtotal
-            nuevo_subtotal += Decimal(detalle.cantidad) * detalle.precio_unitario
-        
-        # 3. Actualizar valores de la venta principal
+            # Crear el detalle
+            VentaLocalDetalle.objects.create(
+                venta=venta,
+                producto=prod_obj,
+                producto_nombre=prod_obj.nombre,
+                producto_codigo=prod_obj.codigo,
+                cantidad=cantidad_n,
+                precio_unitario=precio_n
+            )
+            
+            # Restar del stock (aunque sea negativo)
+            inv, _ = Inventario.objects.get_or_create(producto=prod_obj, bodega=bodega_local)
+            inv.cantidad -= cantidad_n
+            inv.save()
+
+        # --- PASO C: RECALCULAR TOTALES DE LA VENTA ---
+        venta.refresh_from_db() # Refrescar para ver los nuevos detalles
+        nuevo_subtotal = sum(d.cantidad * d.precio_unitario for d in venta.detalles.all())
         venta.subtotal = nuevo_subtotal
-        # Obtenemos el descuento del POST (si no viene, dejamos el que estaba)
-        descuento_post = request.POST.get('descuento', venta.descuento)
-        venta.descuento = Decimal(str(descuento_post))
-        
-        # Calcular Total Final
+        venta.descuento = descuento
         venta.total = venta.subtotal - venta.descuento
         venta.save()
-        
-        messages.success(request, f"Venta #{pk} editada correctamente. El inventario ha sido actualizado.")
+
+        messages.success(request, f"Venta #{venta.id} actualizada con éxito e inventario ajustado.")
         return redirect('admin_central')
 
-    return render(request, 'admin/editar_venta_local.html', {'venta': venta})
+    context = {
+        'venta': venta,
+        'productos': todos_los_productos,
+    }
+    return render(request, 'admin/editar_venta_local.html', context)
 
 
 
