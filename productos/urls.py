@@ -42,6 +42,7 @@ urlpatterns = [
     path('api/obtener-stock/<int:producto_id>/', views.obtener_stock_producto, name='obtener_stock_producto'),
 
 
+    # path('panel-admin/', views.admin_central, name='admin_central'),
     path('panel-admin/', views.admin_central, name='admin_central'),
     
     # Acciones de anulación
@@ -52,6 +53,11 @@ urlpatterns = [
     
     # Edición
     path('panel-admin/editar-local/<int:pk>/', views.editar_venta_local, name='editar_venta_local'),
+    # --- RUTAS DE ADMINISTRACIÓN SEPARADAS ---
+    path('panel-admin/ventas-local/', views.admin_ventas_local, name='admin_ventas_local'),
+    path('panel-admin/ventas-bodega/', views.admin_ventas_bodega, name='admin_ventas_bodega'),
+    path('panel-admin/traslados/', views.admin_traslados, name='admin_traslados'),
+    path('panel-admin/historial-stock/', views.admin_historial_stock, name='admin_historial_stock'),
 
 
 ] 

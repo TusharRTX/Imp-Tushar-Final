@@ -43,6 +43,7 @@
                                     <tr id="fila_{{ detalle.id }}">
                                         <td>
                                             <input type="hidden" name="detalle_id" value="{{ detalle.id }}">
+                                            <input type="hidden" class="prod-id-existente" value="{{ detalle.producto.id }}">
                                             <div class="fw-bold">{{ detalle.producto_nombre }}</div>
                                             <small class="text-muted">COD: {{ detalle.producto_codigo }}</small>
                                         </td>
@@ -76,7 +77,7 @@
                                 <div class="alert alert-warning small border-0">
                                     <i class="bi bi-exclamation-triangle-fill"></i> <strong>Nota:</strong> 
                                     Al eliminar un producto, este se devolverá a la bodega Local. 
-                                    Al agregar uno nuevo, se descontará automáticamente al guardar.
+                                    Al agregar uno nuevo, se descontará automáticamente al guardar (soporta stock negativo).
                                 </div>
                             </div>
                             <div class="col-md-5">
@@ -101,7 +102,7 @@
                     </div>
 
                     <div class="card-footer bg-white d-flex justify-content-between py-3">
-                        <a href="{% url 'admin_central' %}" class="btn btn-outline-secondary px-4">Volver sin guardar</a>
+                        <a href="{% url 'admin_ventas_local' %}" class="btn btn-outline-secondary px-4">Volver sin guardar</a>
                         <button type="button" onclick="confirmarEnvio()" class="btn btn-success btn-lg px-5 fw-bold shadow">GUARDAR CAMBIOS</button>
                     </div>
                 </div>
@@ -122,12 +123,9 @@
     const tabla = document.getElementById('tablaDetalles').getElementsByTagName('tbody')[0];
     const formulario = document.getElementById('formEditarVenta');
 
-    // PREVENIR QUE LA PISTOLA MANDE EL FORMULARIO
     buscarInput.addEventListener('keydown', function(e) {
         if (e.key === 'Enter') {
-            e.preventDefault(); // Evita que el Enter de la pistola envíe el form
-            
-            // Si hay un código exacto escrito, lo agregamos de una vez
+            e.preventDefault();
             const query = this.value.trim();
             const productoExacto = productosDB.find(p => p.codigo === query);
             if (productoExacto) {
@@ -136,17 +134,11 @@
         }
     });
 
-    // BUSCADOR EN TIEMPO REAL
     buscarInput.addEventListener('input', function() {
         const query = this.value.toLowerCase().trim();
         resultados.innerHTML = '';
-        
-        if (query.length < 2) { 
-            resultados.classList.add('d-none'); 
-            return; 
-        }
+        if (query.length < 2) { resultados.classList.add('d-none'); return; }
 
-        // Verificamos si es un código de barras exacto (para agregar sin clic)
         const exactMatch = productosDB.find(p => p.codigo.toLowerCase() === query);
         if (exactMatch) {
             agregarProductoNuevo(exactMatch);
@@ -170,7 +162,6 @@
                     </div>
                     <div class="text-end">
                         <span class="badge bg-primary">D: $${p.p_detalle.toLocaleString()}</span>
-                        <span class="badge bg-info text-dark">M: $${p.p_mayor.toLocaleString()}</span>
                     </div>
                 `;
                 item.onclick = () => agregarProductoNuevo(p);
@@ -183,52 +174,77 @@
     });
 
     function agregarProductoNuevo(p) {
-        const tempId = Date.now();
-        const nuevaFila = `
-            <tr id="fila_new_${tempId}" class="table-info">
-                <td>
-                    <input type="hidden" name="nuevo_producto_id" value="${p.id}">
-                    <div class="fw-bold">${p.nombre} <span class="badge bg-success small">NUEVO</span></div>
-                    <small class="text-muted">COD: ${p.codigo}</small>
-                </td>
-                <td>
-                    <input type="number" name="nuevo_cant_${p.id}" class="form-control form-control-sm fw-bold input-recalc" value="1" min="1">
-                </td>
-                <td>
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text">$</span>
-                        <input type="number" name="nuevo_precio_${p.id}" class="form-control input-recalc" value="${p.p_detalle}">
-                    </div>
-                </td>
-                <td class="text-end fw-bold text-primary">
-                    $<span class="subtotal-linea">${p.p_detalle}</span>
-                </td>
-                <td class="text-center">
-                    <button type="button" class="btn btn-danger btn-sm border-0" onclick="eliminarFila('fila_new_${tempId}')">
-                        <i class="bi bi-x-circle-fill"></i>
-                    </button>
-                </td>
-            </tr>
-        `;
-        tabla.insertAdjacentHTML('beforeend', nuevaFila);
-        
-        // Limpiar buscador y ocultar resultados
+        let filaExistente = null;
+
+        // 1. Buscar en filas que YA estaban en la venta
+        document.querySelectorAll('.prod-id-existente').forEach(input => {
+            if (input.value == p.id) {
+                filaExistente = input.closest('tr');
+            }
+        });
+
+        // 2. Buscar en filas nuevas agregadas en esta sesión
+        if (!filaExistente) {
+            document.querySelectorAll('input[name="nuevo_producto_id"]').forEach(input => {
+                if (input.value == p.id) {
+                    filaExistente = input.closest('tr');
+                }
+            });
+        }
+
+        if (filaExistente) {
+            // Si ya existe, sumamos 1 a la cantidad
+            const inputCant = filaExistente.querySelector('input[type="number"]');
+            inputCant.value = parseInt(inputCant.value) + 1;
+            
+            // Feedback visual rápido
+            filaExistente.style.transition = "background-color 0.3s";
+            filaExistente.style.backgroundColor = "#fff3cd";
+            setTimeout(() => { filaExistente.style.backgroundColor = ""; }, 500);
+            
+            recalcularTodo();
+        } else {
+            // Si no existe, creamos la fila nueva
+            const tempId = Date.now();
+            const nuevaFila = `
+                <tr id="fila_new_${tempId}" class="table-info">
+                    <td>
+                        <input type="hidden" name="nuevo_producto_id" value="${p.id}">
+                        <div class="fw-bold">${p.nombre} <span class="badge bg-success small">NUEVO</span></div>
+                        <small class="text-muted">COD: ${p.codigo}</small>
+                    </td>
+                    <td>
+                        <input type="number" name="nuevo_cant_${p.id}" class="form-control form-control-sm fw-bold input-recalc" value="1" min="1">
+                    </td>
+                    <td>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">$</span>
+                            <input type="number" name="nuevo_precio_${p.id}" class="form-control input-recalc" value="${p.p_detalle}">
+                        </div>
+                    </td>
+                    <td class="text-end fw-bold text-primary">
+                        $<span class="subtotal-linea">${p.p_detalle}</span>
+                    </td>
+                    <td class="text-center">
+                        <button type="button" class="btn btn-danger btn-sm border-0" onclick="eliminarFila('fila_new_${tempId}')">
+                            <i class="bi bi-x-circle-fill"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+            tabla.insertAdjacentHTML('beforeend', nuevaFila);
+            const ultimaFila = tabla.lastElementChild;
+            ultimaFila.querySelectorAll('.input-recalc').forEach(i => i.addEventListener('input', recalcularTodo));
+        }
+
         buscarInput.value = '';
-        resultados.innerHTML = '';
         resultados.classList.add('d-none');
-        
         recalcularTodo();
-        
-        // Escuchar cambios en la nueva fila
-        const ultimaFila = tabla.lastElementChild;
-        ultimaFila.querySelectorAll('.input-recalc').forEach(i => i.addEventListener('input', recalcularTodo));
-        
-        // Devolver el foco al buscador por si se van a escanear más productos
         buscarInput.focus();
     }
 
     function eliminarFila(id) {
-        if(confirm('¿Seguro que quieres quitar este producto de la venta?')) {
+        if(confirm('¿Seguro que quieres quitar este producto?')) {
             document.getElementById(id).remove();
             recalcularTodo();
         }
@@ -237,8 +253,8 @@
     function recalcularTodo() {
         let subtotal = 0;
         document.querySelectorAll('#tablaDetalles tbody tr').forEach(tr => {
-            const inputCant = tr.querySelector('input[name*="cant"]');
-            const inputPrecio = tr.querySelector('input[name*="precio"]');
+            const inputCant = tr.querySelector('input[type="number"]');
+            const inputPrecio = tr.querySelectorAll('input[type="number"]')[1] || tr.querySelector('input[name*="precio"]');
             
             if (inputCant && inputPrecio) {
                 const cant = parseInt(inputCant.value) || 0;
@@ -255,16 +271,14 @@
     }
 
     function confirmarEnvio() {
-        if (confirm('¿Deseas guardar todos los cambios en esta venta e impactar el inventario?')) {
+        if (confirm('¿Deseas guardar los cambios? Se ajustará el stock de la bodega Local.')) {
             formulario.submit();
         }
     }
 
-    // Inicializar eventos
     document.querySelectorAll('.input-recalc').forEach(i => i.addEventListener('input', recalcularTodo));
     document.getElementById('inputDescuento').addEventListener('input', recalcularTodo);
     
-    // Cerrar resultados si se hace clic fuera
     document.addEventListener('click', function(event) {
         if (!buscarInput.contains(event.target) && !resultados.contains(event.target)) {
             resultados.classList.add('d-none');

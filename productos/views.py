@@ -1002,20 +1002,92 @@ from django.db.models import Sum
 from django.db.models import Q, Sum
 from django.core.paginator import Paginator
 
+# def admin_central(request):
+#     # 1. Capturar los datos exactamente como están en el HTML
+#     q = request.GET.get('q', '')
+#     venta_id = request.GET.get('venta_id', '')
+#     f_inicio = request.GET.get('fecha_inicio', '')
+#     f_fin = request.GET.get('fecha_fin', '')
+#     t_pago = request.GET.get('tipo_pago', '')
+
+#     # DEBUG: Descomenta la siguiente línea para ver en tu consola si llegan los datos
+#     # print(f"DEBUG: id={venta_id}, q={q}, inicio={f_inicio}, fin={f_fin}")
+
+#     ventas_list = VentaLocal.objects.prefetch_related('detalles').all().order_by('-fecha')
+
+#     # 2. Aplicar Filtros
+#     if venta_id:
+#         ventas_list = ventas_list.filter(id=venta_id)
+    
+#     if q:
+#         ventas_list = ventas_list.filter(
+#             Q(detalles__producto_nombre__icontains=q) | 
+#             Q(detalles__producto_codigo__icontains=q) |
+#             Q(detalles__producto_codigo_barra__icontains=q)
+#         ).distinct()
+
+#     # FILTRO DE FECHAS MEJORADO
+#     if f_inicio:
+#         # Filtra desde el comienzo del día (00:00:00)
+#         ventas_list = ventas_list.filter(fecha__gte=f_inicio)
+    
+#     if f_fin:
+#         # IMPORTANTE: Si filtras por "2026-04-20", Django busca hasta las 00:00:00 
+#         # de ese día, ignorando todas las ventas del resto del día. 
+#         # Por eso le sumamos el final del día manualmente:
+#         ventas_list = ventas_list.filter(fecha__lte=f"{f_fin} 23:59:59")
+        
+#     if t_pago:
+#         ventas_list = ventas_list.filter(tipo_pago=t_pago)
+
+#     # 3. Estadísticas
+#     total_recaudado = ventas_list.aggregate(Sum('total'))['total__sum'] or 0
+#     cantidad_ventas = ventas_list.count()
+
+#     # 4. Paginación de 20
+#     paginator = Paginator(ventas_list, 5)
+#     page_number = request.GET.get('page')
+#     ventas_paginadas = paginator.get_page(page_number)
+
+#     # Resto de módulos
+#     ventas_bodega = VentaBodega.objects.all().order_by('-fecha_venta')[:10]
+#     traslados = Traslado.objects.all().order_by('-fecha_traslado')[:10]
+#     ingresos = LogMovimientoStock.objects.filter(tipo='INGRESO').order_by('-fecha')[:10]
+
+#     context = {
+#         'ventas': ventas_paginadas,
+#         'cantidad_ventas': cantidad_ventas,
+#         'total_recaudado': total_recaudado,
+#         'ventas_bodega': ventas_bodega,
+#         'traslados': traslados,
+#         'ingresos': ingresos,
+#         'filtros': request.GET, # Esto es vital para que el HTML no se limpie solo
+#     }
+#     return render(request, 'admin/admin_central.html', context)
+
+
 def admin_central(request):
-    # 1. Capturar los datos exactamente como están en el HTML
+    # Esta vista es solo el "Home" del administrador donde están los 4 botones
+    return render(request, 'admin/admin_central.html')
+
+from django.shortcuts import render, get_object_or_404, redirect
+from django.db.models import Q, Sum
+from django.core.paginator import Paginator
+from django.contrib import messages
+# Importa tus modelos (VentaLocal, etc.)
+
+def admin_ventas_local(request):
+    # 1. Capturar los datos del GET (Filtros)
     q = request.GET.get('q', '')
     venta_id = request.GET.get('venta_id', '')
     f_inicio = request.GET.get('fecha_inicio', '')
     f_fin = request.GET.get('fecha_fin', '')
     t_pago = request.GET.get('tipo_pago', '')
 
-    # DEBUG: Descomenta la siguiente línea para ver en tu consola si llegan los datos
-    # print(f"DEBUG: id={venta_id}, q={q}, inicio={f_inicio}, fin={f_fin}")
-
+    # Queryset base: traemos detalles para evitar muchas consultas a la DB
     ventas_list = VentaLocal.objects.prefetch_related('detalles').all().order_by('-fecha')
 
-    # 2. Aplicar Filtros
+    # 2. Aplicar Filtros (Tu lógica exacta)
     if venta_id:
         ventas_list = ventas_list.filter(id=venta_id)
     
@@ -1026,44 +1098,114 @@ def admin_central(request):
             Q(detalles__producto_codigo_barra__icontains=q)
         ).distinct()
 
-    # FILTRO DE FECHAS MEJORADO
     if f_inicio:
-        # Filtra desde el comienzo del día (00:00:00)
         ventas_list = ventas_list.filter(fecha__gte=f_inicio)
     
     if f_fin:
-        # IMPORTANTE: Si filtras por "2026-04-20", Django busca hasta las 00:00:00 
-        # de ese día, ignorando todas las ventas del resto del día. 
-        # Por eso le sumamos el final del día manualmente:
+        # El truco de las 23:59:59 para no perder ventas del último día
         ventas_list = ventas_list.filter(fecha__lte=f"{f_fin} 23:59:59")
         
     if t_pago:
         ventas_list = ventas_list.filter(tipo_pago=t_pago)
 
-    # 3. Estadísticas
+    # 3. Estadísticas para los cuadros informativos
     total_recaudado = ventas_list.aggregate(Sum('total'))['total__sum'] or 0
     cantidad_ventas = ventas_list.count()
 
-    # 4. Paginación de 20
-    paginator = Paginator(ventas_list, 5)
+    # 4. Paginación (ajustada a 20 para que sea una lista cómoda)
+    paginator = Paginator(ventas_list, 5) 
     page_number = request.GET.get('page')
     ventas_paginadas = paginator.get_page(page_number)
-
-    # Resto de módulos
-    ventas_bodega = VentaBodega.objects.all().order_by('-fecha_venta')[:10]
-    traslados = Traslado.objects.all().order_by('-fecha_traslado')[:10]
-    ingresos = LogMovimientoStock.objects.filter(tipo='INGRESO').order_by('-fecha')[:10]
 
     context = {
         'ventas': ventas_paginadas,
         'cantidad_ventas': cantidad_ventas,
         'total_recaudado': total_recaudado,
-        'ventas_bodega': ventas_bodega,
-        'traslados': traslados,
-        'ingresos': ingresos,
-        'filtros': request.GET, # Esto es vital para que el HTML no se limpie solo
+        'filtros': request.GET, # Vital para que los inputs mantengan el valor al filtrar
     }
-    return render(request, 'admin/admin_central.html', context)
+    
+    # IMPORTANTE: El template debe ser el nuevo que vamos a crear
+    return render(request, 'admin/ventas_local.html', context)
+
+
+# 2. ADMIN VENTAS BODEGA
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
+from django.db import transaction
+from django.db.models import Q
+from django.utils.timezone import make_aware
+from django.core.paginator import Paginator
+from datetime import datetime, time
+from .models import VentaBodega, Bodega, Inventario
+
+def admin_ventas_bodega(request):
+    # Captura de filtros desde el GET
+    fecha_inicio = request.GET.get("fecha_inicio")
+    fecha_fin = request.GET.get("fecha_fin")
+    bodega_id = request.GET.get("bodega")
+    query = request.GET.get("q")
+
+    # Queryset base con select_related para que no sufra la base de datos
+    ventas_list = VentaBodega.objects.all().select_related('bodega', 'producto').order_by('-fecha_venta')
+
+    # 1. Filtro por Rango de Fechas (Lógica Aware para Chile)
+    if fecha_inicio and fecha_fin:
+        try:
+            inicio_obj = datetime.strptime(fecha_inicio, '%Y-%m-%d')
+            fin_obj = datetime.strptime(fecha_fin, '%Y-%m-%d')
+            
+            inicio_aware = make_aware(datetime.combine(inicio_obj, time.min))
+            fin_aware = make_aware(datetime.combine(fin_obj, time.max))
+            
+            ventas_list = ventas_list.filter(fecha_venta__range=(inicio_aware, fin_aware))
+        except ValueError:
+            pass
+
+    # 2. Filtro por Bodega específica
+    if bodega_id and bodega_id.strip():
+        ventas_list = ventas_list.filter(bodega_id=bodega_id)
+
+    # 3. Búsqueda por Texto (Nombre, Código o Barra)
+    if query and query.strip():
+        ventas_list = ventas_list.filter(
+            Q(producto_nombre__icontains=query) | 
+            Q(producto_codigo__icontains=query) |
+            Q(producto__codigo_barra__icontains=query)
+        )
+
+    # Cálculo del total de los resultados que quedaron tras filtrar
+    # Se usa una lista/generador porque 'total' suele ser un método en VentaBodega
+    total_general = sum(v.total() if callable(v.total) else v.total for v in ventas_list)
+
+    # Listado de bodegas para el select del filtro
+    bodegas = Bodega.objects.exclude(nombre__iexact="Local")
+
+    # Paginación de 15 en 15
+    paginator = Paginator(ventas_list, 15)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    # El context debe coincidir con lo que el HTML usa: 'logs', 'bodegas', etc.
+    return render(request, 'admin/ventas_bodega.html', {
+        'logs': page_obj, 
+        'bodegas': bodegas,
+        'total_general': total_general,
+        'filtros': request.GET # Para mantener los valores en los campos del form
+    })
+
+# 3. ADMIN TRASLADOS
+def admin_traslados(request):
+    traslados_list = Traslado.objects.all().order_by('-fecha_traslado')
+    paginator = Paginator(traslados_list, 15)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    return render(request, 'admin/traslados.html', {'traslados': page_obj})
+
+# 4. ADMIN HISTORIAL STOCK
+def admin_historial_stock(request):
+    ingresos_list = LogMovimientoStock.objects.filter(tipo='INGRESO').order_by('-fecha')
+    paginator = Paginator(ingresos_list, 15)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    return render(request, 'admin/historial_stock.html', {'ingresos': page_obj})
 
 # --- FUNCIONES DE ACCIÓN (BACKEND) ---
 
@@ -1071,11 +1213,31 @@ def admin_central(request):
 def anular_venta_local(request, pk):
     venta = get_object_or_404(VentaLocal, pk=pk)
     bodega_local = Bodega.objects.get(nombre__iexact="Local")
+    
     for d in venta.detalles.all():
-        if d.producto:
-            inv, _ = Inventario.objects.get_or_create(producto=d.producto, bodega=bodega_local)
-            inv.cantidad += d.cantidad
-            inv.save()
+        # Si el producto no existe, lo recreamos con sus 3 identificadores
+        producto = d.producto
+        if not producto:
+            producto, _ = Producto.objects.get_or_create(
+                codigo=d.producto_codigo,
+                defaults={
+                    'nombre': d.producto_nombre,
+                    'codigo_barra': d.producto_codigo_barra,
+                    'precio_costo': 0,
+                    'precio_detalle': d.precio_unitario, # Usamos el de la venta como referencia
+                    'precio_mayor': 0,
+                }
+            )
+        
+        # Devolver stock al local
+        inv, _ = Inventario.objects.get_or_create(
+            producto=producto, 
+            bodega=bodega_local,
+            defaults={'cantidad': 0}
+        )
+        inv.cantidad += d.cantidad
+        inv.save()
+        
     venta.delete()
     messages.success(request, f"Venta Local #{pk} anulada y stock devuelto.")
     return redirect('admin_central')
@@ -1083,10 +1245,27 @@ def anular_venta_local(request, pk):
 @transaction.atomic
 def anular_venta_bodega(request, pk):
     venta = get_object_or_404(VentaBodega, pk=pk)
-    if venta.producto:
-        inv, _ = Inventario.objects.get_or_create(producto=venta.producto, bodega=venta.bodega)
-        inv.cantidad += venta.cantidad
-        inv.save()
+    
+    producto = venta.producto
+    if not producto:
+        producto, _ = Producto.objects.get_or_create(
+            codigo=venta.producto_codigo,
+            defaults={
+                'nombre': venta.producto_nombre,
+                'precio_costo': venta.precio_costo,
+                'precio_detalle': 0,
+                'precio_mayor': 0,
+            }
+        )
+    
+    inv, _ = Inventario.objects.get_or_create(
+        producto=producto, 
+        bodega=venta.bodega,
+        defaults={'cantidad': 0}
+    )
+    inv.cantidad += venta.cantidad
+    inv.save()
+    
     venta.delete()
     messages.success(request, f"Venta Bodega eliminada. Stock devuelto a {venta.bodega.nombre}.")
     return redirect('admin_central')
@@ -1094,14 +1273,38 @@ def anular_venta_bodega(request, pk):
 @transaction.atomic
 def anular_traslado(request, pk):
     tr = get_object_or_404(Traslado, pk=pk)
-    if tr.producto:
-        # Reversión: Restar de destino, sumar en origen
-        inv_dest = Inventario.objects.get(producto=tr.producto, bodega=tr.bodega_destino)
-        inv_dest.cantidad -= tr.cantidad
-        inv_dest.save()
-        inv_orig, _ = Inventario.objects.get_or_create(producto=tr.producto, bodega=tr.bodega_origen)
-        inv_orig.cantidad += tr.cantidad
-        inv_orig.save()
+    
+    producto = tr.producto
+    if not producto:
+        producto, _ = Producto.objects.get_or_create(
+            codigo=tr.producto_codigo,
+            defaults={
+                'nombre': tr.producto_nombre,
+                'codigo_barra': tr.producto_codigo_barra,
+                'precio_costo': tr.precio_costo,
+                'precio_detalle': 0,
+                'precio_mayor': 0,
+            }
+        )
+
+    # Restar del destino (donde llegó)
+    inv_dest, _ = Inventario.objects.get_or_create(
+        producto=producto, 
+        bodega=tr.bodega_destino,
+        defaults={'cantidad': 0}
+    )
+    inv_dest.cantidad -= tr.cantidad
+    inv_dest.save()
+
+    # Sumar al origen (de donde salió)
+    inv_orig, _ = Inventario.objects.get_or_create(
+        producto=producto, 
+        bodega=tr.bodega_origen,
+        defaults={'cantidad': 0}
+    )
+    inv_orig.cantidad += tr.cantidad
+    inv_orig.save()
+
     tr.delete()
     messages.success(request, "Traslado revertido exitosamente.")
     return redirect('admin_central')
@@ -1109,14 +1312,32 @@ def anular_traslado(request, pk):
 @transaction.atomic
 def anular_ingreso(request, pk):
     log = get_object_or_404(LogMovimientoStock, pk=pk)
+    
+    # En el LogMovimientoStock no guardas el código de barra, solo nombre y código
     producto = Producto.objects.filter(codigo=log.producto_codigo).first()
+    
+    if not producto:
+        producto = Producto.objects.create(
+            codigo=log.producto_codigo,
+            nombre=log.producto_nombre,
+            precio_costo=0,
+            precio_detalle=0,
+            precio_mayor=0,
+        )
+    
     bodega = Bodega.objects.filter(nombre=log.bodega_nombre).first()
-    if producto and bodega:
-        inv = Inventario.objects.get(producto=producto, bodega=bodega)
+    
+    if bodega:
+        inv, _ = Inventario.objects.get_or_create(
+            producto=producto, 
+            bodega=bodega,
+            defaults={'cantidad': 0}
+        )
         inv.cantidad -= log.cantidad_añadida
         inv.save()
+        
     log.delete()
-    messages.success(request, "Ingreso de stock eliminado y cantidad restada del inventario.")
+    messages.success(request, "Ingreso de stock eliminado y cantidad restada.")
     return redirect('admin_central')
 
 
@@ -1128,36 +1349,43 @@ import json
 def editar_venta_local(request, pk):
     venta = get_object_or_404(VentaLocal, pk=pk)
     bodega_local = Bodega.objects.get(nombre__iexact="Local")
-    
-    # Obtenemos todos los productos para el buscador del modal (puedes filtrar si tienes miles)
     todos_los_productos = Producto.objects.all()
 
     if request.method == "POST":
-        # 1. Obtener datos del formulario
-        detalle_ids_enviados = request.POST.getlist('detalle_id') # IDs de detalles existentes
-        productos_nuevos_ids = request.POST.getlist('nuevo_producto_id') # IDs de productos nuevos
+        detalle_ids_enviados = request.POST.getlist('detalle_id')
+        productos_nuevos_ids = request.POST.getlist('nuevo_producto_id')
         descuento = Decimal(request.POST.get('descuento', 0) or 0)
         
-        # --- PASO A: PROCESAR DETALLES EXISTENTES Y ELIMINACIONES ---
+        # --- PASO A: PROCESAR DETALLES EXISTENTES ---
         detalles_actuales = venta.detalles.all()
         
         for detalle in detalles_actuales:
-            # Si el detalle actual NO está en lo que se envió, significa que se eliminó en el HTML
+            # 1. Recuperar o recrear el producto del detalle por si fue borrado
+            prod_obj = detalle.producto
+            if not prod_obj:
+                prod_obj, _ = Producto.objects.get_or_create(
+                    codigo=detalle.producto_codigo,
+                    defaults={
+                        'nombre': detalle.producto_nombre,
+                        'codigo_barra': detalle.producto_codigo_barra,
+                        'precio_costo': 0, 'precio_detalle': detalle.precio_unitario, 'precio_mayor': 0
+                    }
+                )
+
             if str(detalle.id) not in detalle_ids_enviados:
-                # DEVOLVER STOCK COMPLETO
-                inv, _ = Inventario.objects.get_or_create(producto=detalle.producto, bodega=bodega_local)
+                # DEVOLVER STOCK (Si se eliminó la fila del HTML)
+                inv, _ = Inventario.objects.get_or_create(producto=prod_obj, bodega=bodega_local, defaults={'cantidad': 0})
                 inv.cantidad += detalle.cantidad
                 inv.save()
                 detalle.delete()
             else:
-                # ACTUALIZAR EXISTENTE (Cantidad y Precio)
+                # ACTUALIZAR EXISTENTE
                 nueva_cant = int(request.POST.get(f'cant_{detalle.id}'))
                 nuevo_precio = Decimal(request.POST.get(f'precio_{detalle.id}'))
                 
-                # Ajustar Stock por diferencia
                 diferencia = detalle.cantidad - nueva_cant
                 if diferencia != 0:
-                    inv, _ = Inventario.objects.get_or_create(producto=detalle.producto, bodega=bodega_local)
+                    inv, _ = Inventario.objects.get_or_create(producto=prod_obj, bodega=bodega_local, defaults={'cantidad': 0})
                     inv.cantidad += diferencia
                     inv.save()
                 
@@ -1171,39 +1399,31 @@ def editar_venta_local(request, pk):
             precio_n = Decimal(request.POST.get(f'nuevo_precio_{p_id}'))
             prod_obj = Producto.objects.get(id=p_id)
             
-            # Crear el detalle
             VentaLocalDetalle.objects.create(
                 venta=venta,
                 producto=prod_obj,
                 producto_nombre=prod_obj.nombre,
                 producto_codigo=prod_obj.codigo,
+                producto_codigo_barra=prod_obj.codigo_barra,
                 cantidad=cantidad_n,
                 precio_unitario=precio_n
             )
             
-            # Restar del stock (aunque sea negativo)
-            inv, _ = Inventario.objects.get_or_create(producto=prod_obj, bodega=bodega_local)
+            inv, _ = Inventario.objects.get_or_create(producto=prod_obj, bodega=bodega_local, defaults={'cantidad': 0})
             inv.cantidad -= cantidad_n
             inv.save()
 
-        # --- PASO C: RECALCULAR TOTALES DE LA VENTA ---
-        venta.refresh_from_db() # Refrescar para ver los nuevos detalles
-        nuevo_subtotal = sum(d.cantidad * d.precio_unitario for d in venta.detalles.all())
-        venta.subtotal = nuevo_subtotal
+        # --- PASO C: RECALCULAR TOTALES ---
+        venta.refresh_from_db()
+        venta.subtotal = sum(d.cantidad * d.precio_unitario for d in venta.detalles.all())
         venta.descuento = descuento
         venta.total = venta.subtotal - venta.descuento
         venta.save()
 
-        messages.success(request, f"Venta #{venta.id} actualizada con éxito e inventario ajustado.")
-        return redirect('admin_central')
+        messages.success(request, f"Venta #{venta.id} actualizada.")
+        return redirect('admin_ventas_local')
 
-    context = {
-        'venta': venta,
-        'productos': todos_los_productos,
-    }
-    return render(request, 'admin/editar_venta_local.html', context)
-
-
+    return render(request, 'admin/editar_venta_local.html', {'venta': venta, 'productos': todos_los_productos})
 
 
 
