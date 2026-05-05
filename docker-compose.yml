@@ -6,7 +6,7 @@ services:
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root123
-      MYSQL_DATABASE: empresa_db
+      MYSQL_DATABASE: tushar
       MYSQL_USER: django_user
       MYSQL_PASSWORD: django123
     ports:

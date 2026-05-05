@@ -107,7 +107,7 @@ WSGI_APPLICATION = 'inventario.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'empresa_db',
+        'NAME': 'tushar',
         'USER': 'django_user',
         'PASSWORD': 'django123',
         'HOST': 'db',
