@@ -93,16 +93,29 @@ WSGI_APPLICATION = 'inventario.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.mysql',
+#         'NAME': 'test',  # Cambia por el nombre de tu base de datos
+#         'USER': 'root',  # El nombre de usuario
+#         'PASSWORD': 't26341194m',
+#         'HOST': 'localhost',
+#         'PORT': '3306',  # El puerto por defecto de MySQL
+#     }
+# }
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'test',  # Cambia por el nombre de tu base de datos
-        'USER': 'root',  # El nombre de usuario
-        'PASSWORD': 't26341194m',
-        'HOST': 'localhost',
-        'PORT': '3306',  # El puerto por defecto de MySQL
+        'NAME': 'empresa_db',
+        'USER': 'django_user',
+        'PASSWORD': 'django123',
+        'HOST': 'db',
+        'PORT': '3306',
     }
 }
+
+ALLOWED_HOSTS = ['*']
 
 # DATABASES = {
 #     'default': {
