@@ -24,12 +24,10 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'images')
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-o)hsh*q3z%vhrznxzf%)qe8$ybb018f5t#*)a1-e@x1yq4f^&&'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-o)hsh*q3z%vhrznxzf%)qe8$ybb018f5t#*)a1-e@x1yq4f^&&')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = ['170.239.84.226']
+DEBUG = os.environ.get('DEBUG', 'True').lower() in ('true', '1', 'yes')
 
 
 # Application definition
@@ -93,43 +91,35 @@ WSGI_APPLICATION = 'inventario.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.mysql',
-#         'NAME': 'test',  # Cambia por el nombre de tu base de datos
-#         'USER': 'root',  # El nombre de usuario
-#         'PASSWORD': 't26341194m',
-#         'HOST': 'localhost',
-#         'PORT': '3306',  # El puerto por defecto de MySQL
-#     }
-# }
+# Configuración desde variables de entorno (Dokploy / Supabase).
+# Los valores por defecto mantienen el MySQL local de docker-compose.
+
+DB_ENGINE = os.environ.get('DB_ENGINE', 'django.db.backends.mysql')
+DB_HOST = os.environ.get('DB_HOST', 'db')
+DB_PORT = os.environ.get('DB_PORT', '3306')
+DB_NAME = os.environ.get('DB_NAME', 'empresa_db')
+DB_USER = os.environ.get('DB_USER', 'django_user')
+DB_PASSWORD = os.environ.get('DB_PASSWORD', 'django123')
+DB_SCHEMA = os.environ.get('DB_SCHEMA', '')
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'empresa_db',
-        'USER': 'django_user',
-        'PASSWORD': 'django123',
-        'HOST': 'db',
-        'PORT': '3306',
+        'ENGINE': DB_ENGINE,
+        'NAME': DB_NAME,
+        'USER': DB_USER,
+        'PASSWORD': DB_PASSWORD,
+        'HOST': DB_HOST,
+        'PORT': DB_PORT,
     }
 }
 
-ALLOWED_HOSTS = ['*']
+# Para PostgreSQL (Supabase) se define el schema mediante search_path.
+if DB_ENGINE == 'django.db.backends.postgresql' and DB_SCHEMA:
+    DATABASES['default']['OPTIONS'] = {
+        'options': f'-c search_path={DB_SCHEMA}'
+    }
 
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.mysql',
-#         'NAME': 'importadoratushar',
-#         'USER': 'admin',
-#         'PASSWORD': 'Tushargamer200_',
-#         'HOST': 'importadoratushar.chi0m8q24kwh.us-east-2.rds.amazonaws.com',
-#         'PORT': '3306',
-#         'OPTIONS': {
-#             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-#         }
-#     }
-# }
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '*').split(',') if h.strip()]
 
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
