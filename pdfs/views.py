@@ -133,46 +133,54 @@ OUTPUT_FOLDER = os.path.join(BASE_DIR, "output")
 
 def cargar_imagenes(request):
     if request.method == "POST":
-        os.makedirs(INPUT_FOLDER, exist_ok=True)
-        os.makedirs(OUTPUT_FOLDER, exist_ok=True)
+        try:
+            os.makedirs(INPUT_FOLDER, exist_ok=True)
+            os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
-        for file in request.FILES.getlist("imagenes"):
-            input_path = os.path.join(INPUT_FOLDER, file.name)
+            archivos = request.FILES.getlist("imagenes")
+            if not archivos:
+                return JsonResponse({"ok": False, "error": "No se recibieron archivos."}, status=400)
 
-            with open(input_path, "wb+") as destination:
-                for chunk in file.chunks():
-                    destination.write(chunk)
+            for file in archivos:
+                input_path = os.path.join(INPUT_FOLDER, file.name)
 
-        canvas_size = (1024, 1024)
-        scale_factor = 0.7
+                with open(input_path, "wb+") as destination:
+                    for chunk in file.chunks():
+                        destination.write(chunk)
 
-        for filename in os.listdir(INPUT_FOLDER):
-            if filename.lower().endswith(".png"):
-                image_path = os.path.join(INPUT_FOLDER, filename)
-                image = Image.open(image_path).convert("RGBA")
+            canvas_size = (1024, 1024)
+            scale_factor = 0.7
 
-                max_width = int(canvas_size[0] * scale_factor)
-                max_height = int(canvas_size[1] * scale_factor)
+            for filename in os.listdir(INPUT_FOLDER):
+                if filename.lower().endswith(".png"):
+                    image_path = os.path.join(INPUT_FOLDER, filename)
+                    image = Image.open(image_path).convert("RGBA")
 
-                ratio = min(max_width / image.width, max_height / image.height)
-                new_size = (int(image.width * ratio), int(image.height * ratio))
-                resized_image = image.resize(new_size, Image.Resampling.LANCZOS)
+                    max_width = int(canvas_size[0] * scale_factor)
+                    max_height = int(canvas_size[1] * scale_factor)
 
-                canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
-                pos = (
-                    (canvas_size[0] - new_size[0]) // 2,
-                    (canvas_size[1] - new_size[1]) // 2,
-                )
+                    ratio = min(max_width / image.width, max_height / image.height)
+                    new_size = (int(image.width * ratio), int(image.height * ratio))
+                    resized_image = image.resize(new_size, Image.Resampling.LANCZOS)
 
-                canvas.paste(resized_image, pos, resized_image)
-                canvas.save(os.path.join(OUTPUT_FOLDER, filename))
+                    canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+                    pos = (
+                        (canvas_size[0] - new_size[0]) // 2,
+                        (canvas_size[1] - new_size[1]) // 2,
+                    )
 
-        return JsonResponse({"ok": True})
+                    canvas.paste(resized_image, pos, resized_image)
+                    canvas.save(os.path.join(OUTPUT_FOLDER, filename))
+
+            return JsonResponse({"ok": True})
+        except Exception as e:
+            return JsonResponse({"ok": False, "error": str(e)}, status=500)
 
     return render(request, "cargar_imagenes.html")
 
 
 def abrir_carpeta_output(request):
-    os.startfile(OUTPUT_FOLDER)
-    return JsonResponse({"ok": True})
+    if not os.path.isdir(OUTPUT_FOLDER):
+        os.makedirs(OUTPUT_FOLDER, exist_ok=True)
+    return JsonResponse({"ok": True, "carpeta": OUTPUT_FOLDER})
 

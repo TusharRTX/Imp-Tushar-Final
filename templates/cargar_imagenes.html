@@ -21,16 +21,24 @@
             Abrir carpeta output
         </button>
     </div>
+
+    <div id="errorMsg" class="mt-4 d-none">
+        <p class="text-danger fw-bold">✖ Ocurrió un error: <span id="errorText"></span></p>
+    </div>
 </div>
 
 <script>
 const form = document.getElementById("uploadForm");
 const spinner = document.getElementById("spinner");
 const resultado = document.getElementById("resultado");
+const errorMsg = document.getElementById("errorMsg");
+const errorText = document.getElementById("errorText");
 
 form.addEventListener("submit", function(e) {
     e.preventDefault();
     spinner.classList.remove("d-none");
+    resultado.classList.add("d-none");
+    errorMsg.classList.add("d-none");
 
     fetch("", {
         method: "POST",
@@ -39,10 +47,20 @@ form.addEventListener("submit", function(e) {
             "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value
         }
     })
-    .then(res => res.json())
-    .then(data => {
+    .then(res => res.json().then(data => ({ok: res.ok, data})))
+    .then(({ok, data}) => {
         spinner.classList.add("d-none");
-        resultado.classList.remove("d-none");
+        if (ok && data.ok) {
+            resultado.classList.remove("d-none");
+        } else {
+            errorText.textContent = data.error || "Respuesta inesperada del servidor";
+            errorMsg.classList.remove("d-none");
+        }
+    })
+    .catch(err => {
+        spinner.classList.add("d-none");
+        errorText.textContent = err.message || "Error de red";
+        errorMsg.classList.remove("d-none");
     });
 });
 
