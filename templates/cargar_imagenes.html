@@ -25,6 +25,10 @@
     <div id="errorMsg" class="mt-4 d-none">
         <p class="text-danger fw-bold">✖ Ocurrió un error: <span id="errorText"></span></p>
     </div>
+
+    <div id="successMsg" class="mt-4 d-none">
+        <p class="text-success fw-bold">✔ Proceso terminado (imágenes: <span id="successCount"></span>)</p>
+    </div>
 </div>
 
 <script>
@@ -33,33 +37,50 @@ const spinner = document.getElementById("spinner");
 const resultado = document.getElementById("resultado");
 const errorMsg = document.getElementById("errorMsg");
 const errorText = document.getElementById("errorText");
+const successMsg = document.getElementById("successMsg");
+const successCount = document.getElementById("successCount");
 
 form.addEventListener("submit", function(e) {
     e.preventDefault();
     spinner.classList.remove("d-none");
     resultado.classList.add("d-none");
     errorMsg.classList.add("d-none");
+    successMsg.classList.add("d-none");
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120000);
 
     fetch("", {
         method: "POST",
         body: new FormData(form),
         headers: {
             "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value
-        }
+        },
+        signal: controller.signal
     })
-    .then(res => res.json().then(data => ({ok: res.ok, data})))
+    .then(res => {
+        const ct = res.headers.get("content-type") || "";
+        if (ct.includes("application/json")) {
+            return res.json().then(data => ({ok: res.ok, data}));
+        }
+        return res.text().then(txt => ({ok: false, data: {error: "Respuesta no JSON del servidor (código " + res.status + "): " + txt.slice(0, 200)}}));
+    })
     .then(({ok, data}) => {
+        clearTimeout(timeout);
         spinner.classList.add("d-none");
         if (ok && data.ok) {
             resultado.classList.remove("d-none");
+            successCount.textContent = (data.procesados || []).length;
+            successMsg.classList.remove("d-none");
         } else {
             errorText.textContent = data.error || "Respuesta inesperada del servidor";
             errorMsg.classList.remove("d-none");
         }
     })
     .catch(err => {
+        clearTimeout(timeout);
         spinner.classList.add("d-none");
-        errorText.textContent = err.message || "Error de red";
+        errorText.textContent = (err.name === "AbortError") ? "El servidor tardó demasiado en responder (más de 2 minutos)." : (err.message || "Error de red");
         errorMsg.classList.remove("d-none");
     });
 });

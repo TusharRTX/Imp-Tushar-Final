@@ -69,6 +69,10 @@ ROOT_URLCONF = 'inventario.urls'
 
 DATA_UPLOAD_MAX_NUMBER_FILES = 500
 
+# Límites de subida de archivos (imágenes PNG)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 104857600   # 100 MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 104857600   # 100 MB
+
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',

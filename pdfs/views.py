@@ -141,38 +141,46 @@ def cargar_imagenes(request):
             if not archivos:
                 return JsonResponse({"ok": False, "error": "No se recibieron archivos."}, status=400)
 
+            canvas_size = (1024, 1024)
+            scale_factor = 0.7
+            procesados = []
+
             for file in archivos:
+                if not file.name.lower().endswith(".png"):
+                    continue
+
                 input_path = os.path.join(INPUT_FOLDER, file.name)
 
                 with open(input_path, "wb+") as destination:
                     for chunk in file.chunks():
                         destination.write(chunk)
 
-            canvas_size = (1024, 1024)
-            scale_factor = 0.7
+                image_path = input_path
+                image = Image.open(image_path).convert("RGBA")
 
-            for filename in os.listdir(INPUT_FOLDER):
-                if filename.lower().endswith(".png"):
-                    image_path = os.path.join(INPUT_FOLDER, filename)
-                    image = Image.open(image_path).convert("RGBA")
+                max_width = int(canvas_size[0] * scale_factor)
+                max_height = int(canvas_size[1] * scale_factor)
 
-                    max_width = int(canvas_size[0] * scale_factor)
-                    max_height = int(canvas_size[1] * scale_factor)
+                ratio = min(max_width / image.width, max_height / image.height)
+                new_size = (int(image.width * ratio), int(image.height * ratio))
+                resized_image = image.resize(new_size, Image.Resampling.LANCZOS)
 
-                    ratio = min(max_width / image.width, max_height / image.height)
-                    new_size = (int(image.width * ratio), int(image.height * ratio))
-                    resized_image = image.resize(new_size, Image.Resampling.LANCZOS)
+                canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+                pos = (
+                    (canvas_size[0] - new_size[0]) // 2,
+                    (canvas_size[1] - new_size[1]) // 2,
+                )
 
-                    canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
-                    pos = (
-                        (canvas_size[0] - new_size[0]) // 2,
-                        (canvas_size[1] - new_size[1]) // 2,
-                    )
+                canvas.paste(resized_image, pos, resized_image)
+                canvas.save(os.path.join(OUTPUT_FOLDER, file.name))
+                procesados.append(file.name)
 
-                    canvas.paste(resized_image, pos, resized_image)
-                    canvas.save(os.path.join(OUTPUT_FOLDER, filename))
+                os.remove(input_path)
 
-            return JsonResponse({"ok": True})
+            if not procesados:
+                return JsonResponse({"ok": False, "error": "Solo se aceptan archivos .png."}, status=400)
+
+            return JsonResponse({"ok": True, "procesados": procesados})
         except Exception as e:
             return JsonResponse({"ok": False, "error": str(e)}, status=500)
 
