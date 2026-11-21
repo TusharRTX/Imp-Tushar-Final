@@ -1,44 +1,133 @@
 {% extends 'base.html' %}
-{% block title %}Lista de Productos{% endblock %}
+{% load humanize %} {% block title %}Lista de Productos{% endblock %}
 
 {% block content %}
-<h1>Lista de Productos</h1>
+<style>
+    /* UI Mejorada */
+    .table-container {
+        background: white;
+        border-radius: 15px;
+        overflow: hidden;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .search-card {
+        background: #f8f9fa;
+        border: none;
+        border-radius: 12px;
+    }
+    .badge-stock { font-size: 0.9rem; padding: 6px 12px; }
+    .btn-action { border-radius: 8px; transition: 0.2s; }
+    .btn-action:hover { transform: translateY(-2px); }
+</style>
 
-<form method="GET" action="{% url 'lista_productos' %}" class="mb-3">
-    <div class="input-group">
-        <input type="text" name="q" class="form-control" placeholder="Buscar por código o nombre..." value="{{ request.GET.q }}">
-        <button class="btn btn-primary" type="submit">Buscar</button>
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="fw-bold text-dark"><i class="bi bi-box-seam"></i> Inventario de Productos</h1>
+        <a href="{% url 'crear_producto' %}" class="btn btn-success btn-lg shadow-sm">
+            <i class="bi bi-plus-lg"></i> Crear Nuevo Producto
+        </a>
     </div>
-</form>
 
-<a href="{% url 'crear_producto' %}" class="btn btn-success mb-3">Crear Nuevo Producto</a>
+    <div class="card search-card mb-4 shadow-sm">
+        <div class="card-body">
+            <div class="input-group input-group-lg">
+                <span class="input-group-text bg-white border-end-0 text-muted">
+                    <i class="bi bi-search"></i>
+                </span>
+                <input type="text" id="liveSearch" class="form-control border-start-0" 
+                       placeholder="Escriba código, nombre o código de barra para filtrar al instante..." 
+                       value="{{ request.GET.q }}">
+            </div>
+        </div>
+    </div>
 
-<table class="table table-bordered">
-    <thead>
-        <tr>
-            <th>Código</th>
-            <th>Nombre</th>
-            <th>Precio Costo</th>
-            <th>Stock Total</th>
-            <th>Acciones</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for producto in productos %}
-        <tr>
-            <td>{{ producto.codigo }}</td>
-            <td>{{ producto.nombre }}</td>
-            <td>{{ producto.precio_costo }}</td>
-            <td>{{ producto.stock_total }}</td>  <!-- 🔹 usa método -->
-            <td>
-                <a href="{% url 'asignar_producto' producto.id %}" class="btn btn-primary btn-sm">Redistribuir</a>
-                <a href="{% url 'editar_producto' producto.id %}" class="btn btn-warning btn-sm">Editar</a>
-                <a href="{% url 'eliminar_producto' producto.id %}" class="btn btn-danger btn-sm" onclick="return confirm('¿Eliminar producto?');">Eliminar</a>
-            </td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+    <div class="table-container">
+        <table class="table table-hover align-middle mb-0" id="productosTable">
+            <thead class="table-dark">
+                <tr>
+                    <th class="ps-3">Código</th>
+                    <th>Barra</th>
+                    <th>Nombre</th>
+                    <th class="text-end">Costo</th>
+                    <th class="text-end">Detalle</th>
+                    <th class="text-end">Mayor</th>
+                    <th class="text-center">Stock Total</th>
+                    <th class="text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for producto in productos %}
+                <tr class="producto-row">
+                    <td class="ps-3 fw-bold">{{ producto.codigo }}</td>
+                    <td class="text-muted">{{ producto.codigo_barra|default:"-" }}</td>
+                    <td>{{ producto.nombre }}</td>
+                    <td class="text-end text-secondary">$ {{ producto.precio_costo|floatformat:0|intcomma }}</td>
+                    <td class="text-end fw-bold text-primary">$ {{ producto.precio_detalle|floatformat:0|intcomma }}</td>
+                    <td class="text-end text-success">$ {{ producto.precio_mayor|floatformat:0|intcomma }}</td>
+                    <td class="text-center">
+                        <span class="badge badge-stock {% if producto.stock_total <= 0 %}bg-danger{% else %}bg-info text-dark{% endif %}">
+                            {{ producto.stock_total }}
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <div class="btn-group">
+                            <button onclick="accesoAdmin('{% url 'asignar_producto' producto.id %}')" 
+                                    class="btn btn-outline-primary btn-sm btn-action">
+                                <i class="bi bi-arrow-left-right"></i>
+                            </button>
+                            
+                            <a href="{% url 'editar_producto' producto.id %}" class="btn btn-outline-warning btn-sm btn-action mx-1">
+                                <i class="bi bi-pencil-square"></i>
+                            </a>
+                            
+                            <a href="{% url 'eliminar_producto' producto.id %}" 
+                               class="btn btn-outline-danger btn-sm btn-action" 
+                               onclick="return confirm('¿Eliminar producto?');">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">No se encontraron productos.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+// ==========================
+// 🔍 BÚSQUEDA EN VIVO (Live Filter)
+// ==========================
+document.getElementById('liveSearch').addEventListener('input', function() {
+    const query = this.value.toLowerCase().trim();
+    const rows = document.querySelectorAll('.producto-row');
+
+    rows.forEach(row => {
+        const text = row.innerText.toLowerCase();
+        // Muestra la fila si coincide con la búsqueda
+        if (text.includes(query)) {
+            row.style.display = "";
+        } else {
+            row.style.display = "none";
+        }
+    });
+});
+
+// ==========================
+// 🔐 SEGURIDAD ADMINISTRADOR
+// ==========================
+function accesoAdmin(url) {
+    const pass = prompt("Acceso restringido. Ingrese la clave de administrador:");
+    
+    if (pass === "t0937v") {
+        window.location.href = url;
+    } else if (pass !== null) {
+        alert("Clave incorrecta. Acceso denegado.");
+    }
+}
+</script>
 {% endblock %}
-
-

@@ -15,6 +15,7 @@ urlpatterns = [
     path('crear/', views.crear_producto, name='crear_producto'),  # Vista para crear un nuevo producto
     path('cargar_productos/', views.cargar_productos, name='cargar_productos'),
     path('<int:producto_id>/asignar/', views.asignar_producto, name='asignar_producto'),  # Asignar producto a bodegas
+    path('ventas-local/', views.ventas_local, name='ventas_local'),
 
     # Rutas para bodegas
     path('bodegas/', views.lista_bodegas, name='lista_bodegas'),  # Vista para listar bodegas
@@ -34,6 +35,29 @@ urlpatterns = [
     path('ventas/bodega/', views.ventas_bodega, name='ventas_bodega'),
     path('ventas/bodega/logs/', views.logs_ventas_bodega, name='logs_ventas_bodega'),
 
+    path('ventas/logs-local/', views.logs_venta_local, name='logs_venta_local'),
+
+    path('stock/agregar/', views.agregar_stock, name='agregar_stock'),
+    path('stock/historial/', views.historial_stock, name='historial_stock'),
+    path('api/obtener-stock/<int:producto_id>/', views.obtener_stock_producto, name='obtener_stock_producto'),
+
+
+    # path('panel-admin/', views.admin_central, name='admin_central'),
+    path('panel-admin/', views.admin_central, name='admin_central'),
+    
+    # Acciones de anulación
+    path('panel-admin/anular-local/<int:pk>/', views.anular_venta_local, name='anular_venta_local'),
+    path('panel-admin/anular-bodega/<int:pk>/', views.anular_venta_bodega, name='anular_venta_bodega'),
+    path('panel-admin/anular-traslado/<int:pk>/', views.anular_traslado, name='anular_traslado'),
+    path('panel-admin/anular-ingreso/<int:pk>/', views.anular_ingreso, name='anular_ingreso'),
+    
+    # Edición
+    path('panel-admin/editar-local/<int:pk>/', views.editar_venta_local, name='editar_venta_local'),
+    # --- RUTAS DE ADMINISTRACIÓN SEPARADAS ---
+    path('panel-admin/ventas-local/', views.admin_ventas_local, name='admin_ventas_local'),
+    path('panel-admin/ventas-bodega/', views.admin_ventas_bodega, name='admin_ventas_bodega'),
+    path('panel-admin/traslados/', views.admin_traslados, name='admin_traslados'),
+    path('panel-admin/historial-stock/', views.admin_historial_stock, name='admin_historial_stock'),
 
 
 ] 

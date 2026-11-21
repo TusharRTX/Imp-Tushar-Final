@@ -1,110 +1,212 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
-{% block title %}Realizar Traslado{% endblock %}
+{% block title %}Realizar Traslado | Importadora Tushar{% endblock %}
 
 {% block content %}
-<h1>Realizar Traslado de Productos</h1>
+<style>
+    .transfer-card { border: none; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+    .search-result-area { max-height: 400px; overflow-y: auto; border: 1px solid #eee; border-radius: 8px; background-color: white; }
+    .product-item-row:hover { background-color: #f0f7ff; cursor: pointer; }
+    .stock-table { font-size: 0.9rem; }
+    .warehouse-select { border-left: 5px solid #0d6efd; font-weight: bold; }
+    .warning-box { display: none; } 
+</style>
 
-<!-- Barra de búsqueda -->
-<form method="GET" action="{% url 'realizar_traslado' %}" class="mb-3">
-    <div class="input-group">
-        <input type="text" name="q" class="form-control" placeholder="Buscar producto por código o nombre..." value="{{ request.GET.q }}">
-        <button class="btn btn-primary" type="submit">Buscar</button>
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            
+            <div class="text-center mb-4">
+                <h1 class="fw-bold text-dark"><i class="bi bi-arrow-left-right text-primary me-2"></i>Traslado de Mercadería</h1>
+                <p class="text-muted">Busque por nombre, código interno o código de barra.</p>
+            </div>
+
+            <div class="card transfer-card mb-4">
+                <div class="card-body p-4">
+                    <form method="GET" id="searchForm" action="{% url 'realizar_traslado' %}">
+                        <div class="input-group input-group-lg shadow-sm mb-0">
+                            <span class="input-group-text bg-white border-end-0 text-primary">
+                                <i class="bi bi-search"></i>
+                            </span>
+                            <input type="text" name="q" id="smartSearch" class="form-control border-start-0" 
+                                   placeholder="Escriba para buscar..." 
+                                   value="{{ request.GET.q|default:'' }}" autocomplete="off" autofocus>
+                        </div>
+                    </form>
+
+                    {% if productos %}
+                    <div id="searchResults" class="search-result-area mt-2 shadow-sm">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th class="small">CÓDIGO</th>
+                                    <th class="small">NOMBRE DEL PRODUCTO / BARRA</th>
+                                    <th class="text-end small">ACCIÓN</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for producto in productos %}
+                                <tr class="product-item-row">
+                                    <td class="fw-bold text-primary">{{ producto.codigo }}</td>
+                                    <td>
+                                        <span class="d-block fw-bold">{{ producto.nombre }}</span>
+                                        <small class="text-muted"><i class="bi bi-upc"></i> {{ producto.codigo_barra|default:"S/N" }}</small>
+                                    </td>
+                                    <td class="text-end align-middle">
+                                        <a href="{% url 'realizar_traslado' %}?producto_id={{ producto.id }}&q={{ request.GET.q }}" 
+                                           class="btn btn-primary btn-sm rounded-pill px-3">
+                                            Seleccionar
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% elif request.GET.q %}
+                    <div class="alert alert-light mt-2 border text-center">
+                        <i class="bi bi-info-circle me-2"></i> No se encontraron productos con "{{ request.GET.q }}"
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if producto_seleccionado %}
+            <div class="row g-4">
+                <div class="col-md-5">
+                    <div class="card transfer-card bg-light">
+                        <div class="card-body">
+                            <h5 class="fw-bold mb-3"><i class="bi bi-info-circle me-2"></i>Existencias Actuales</h5>
+                            <div class="p-3 bg-white rounded-3 shadow-sm mb-3 border-start border-4 border-primary">
+                                <small class="text-muted uppercase fw-bold">Producto Seleccionado:</small>
+                                <h5 class="text-dark fw-bold mb-0">{{ producto_seleccionado.nombre }}</h5>
+                                <code class="text-primary">{{ producto_seleccionado.codigo }}</code>
+                            </div>
+
+                            <table class="table table-sm stock-table bg-white rounded">
+                                <thead class="text-muted">
+                                    <tr>
+                                        <th class="ps-3">Bodega</th>
+                                        <th class="text-end pe-3">Cantidad</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for inventario in inventarios %}
+                                    <tr>
+                                        <td class="ps-3">{{ inventario.bodega.nombre }}</td>
+                                        <td class="text-end pe-3 fw-bold">{{ inventario.cantidad|floatformat:0|intcomma }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-7">
+                    <div class="card transfer-card">
+                        <div class="card-body p-4">
+                            <h5 class="fw-bold mb-4 text-center">Configurar Movimiento</h5>
+                            
+                            <form method="POST" action="{% url 'realizar_traslado' %}" id="transferForm">
+                                {% csrf_token %}
+                                <input type="hidden" name="producto_id" value="{{ producto_seleccionado.id }}">
+
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label fw-bold small text-muted">ORIGEN</label>
+                                        <select name="bodega_origen" id="bodega_origen" class="form-select form-select-lg warehouse-select" required>
+                                            <option value="" disabled selected>Desde...</option>
+                                            {% for bodega in bodegas %}
+                                            <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label fw-bold small text-muted">DESTINO</label>
+                                        <select name="bodega_destino" id="bodega_destino" class="form-select form-select-lg warehouse-select" required style="border-left-color: #198754;">
+                                            <option value="" disabled selected>Hacia...</option>
+                                            {% for bodega in bodegas %}
+                                            <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div id="error-bodegas" class="alert alert-danger warning-box mb-3">
+                                    <i class="bi bi-exclamation-triangle-fill me-2"></i> La bodega de origen y destino no pueden ser iguales.
+                                </div>
+
+                                <div class="mb-4">
+                                    <label class="form-label fw-bold small text-muted">CANTIDAD A TRASLADAR</label>
+                                    <input type="number" name="cantidad" id="cantidad" class="form-control form-control-lg text-center fw-bold border-2" 
+                                           placeholder="0" required min="1">
+                                </div>
+
+                                <div class="d-grid">
+                                    <button type="submit" id="btnSubmit" class="btn btn-success btn-lg fw-bold shadow">
+                                        <i class="bi bi-check-circle me-2"></i>Procesar Traslado
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+        </div>
     </div>
-</form>
+</div>
 
-<!-- Mostrar resultados si hay una búsqueda -->
-{% if productos %}
-<table class="table table-bordered">
-    <thead>
-        <tr>
-            <th>Código</th>
-            <th>Nombre</th>
-            <th>Categoría</th>
-            <th>Acciones</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for producto in productos %}
-        <tr>
-            <td>{{ producto.codigo }}</td>
-            <td>{{ producto.nombre }}</td>
-            <td>{{ producto.categoria|default:"Sin Categoría" }}</td>
-            <td>
-                <a href="{% url 'realizar_traslado' %}?producto_id={{ producto.id }}" class="btn btn-success btn-sm">Seleccionar</a>
-            </td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-{% endif %}
+<script>
+    // ==========================================
+    // 🔍 BUSCADOR AUTOMÁTICO (DEBOUNCE)
+    // ==========================================
+    const searchInput = document.getElementById('smartSearch');
+    const searchForm = document.getElementById('searchForm');
+    let timer;
 
-<!-- Formulario para traslado si hay un producto seleccionado -->
-{% if producto_seleccionado %}
-<form method="POST" action="{% url 'realizar_traslado' %}">
-    {% csrf_token %}
-    <input type="hidden" name="producto_id" value="{{ producto_seleccionado.id }}">
+    searchInput.addEventListener('input', () => {
+        clearTimeout(timer);
+        // Espera 500ms después de que el usuario deja de escribir para buscar en la BD
+        timer = setTimeout(() => {
+            if (searchInput.value.trim().length > 0) {
+                searchForm.submit();
+            }
+        }, 500);
+    });
 
-    <div class="mb-3">
-        <label>Producto Seleccionado:</label>
-        <input type="text" class="form-control" value="{{ producto_seleccionado.nombre }}" readonly>
-    </div>
+    // Mantener el foco al final del texto después de recargar
+    const val = searchInput.value;
+    searchInput.value = '';
+    searchInput.value = val;
+    searchInput.focus();
 
-    <!-- Tabla con las cantidades del producto seleccionado en todas las bodegas -->
-    <div class="mt-4">
-        <h4>Inventario del Producto Seleccionado</h4>
-        <table class="table table-bordered">
-            <thead>
-                <tr>
-                    <th>Bodega</th>
-                    <th>Cantidad</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for inventario in inventarios %}
-                <tr>
-                    <td>{{ inventario.bodega.nombre }}</td>
-                    <td>{{ inventario.cantidad }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+    // ==========================================
+    // 🛡️ VALIDACIÓN: ORIGEN != DESTINO
+    // ==========================================
+    const origen = document.getElementById('bodega_origen');
+    const destino = document.getElementById('bodega_destino');
+    const btnSubmit = document.getElementById('btnSubmit');
+    const errorBox = document.getElementById('error-bodegas');
 
-    <!-- Selección de bodega origen -->
-    <div class="form-group mb-3">
-        <label for="bodega_origen">Bodega Origen:</label>
-        <select name="bodega_origen" id="bodega_origen" class="form-control" required>
-            {% for bodega in bodegas %}
-            <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
-            {% endfor %}
-        </select>
-    </div>
+    function validarBodegas() {
+        if (origen.value && destino.value && origen.value === destino.value) {
+            errorBox.style.display = "block";
+            btnSubmit.disabled = true;
+            btnSubmit.classList.replace('btn-success', 'btn-secondary');
+        } else {
+            errorBox.style.display = "none";
+            btnSubmit.disabled = false;
+            btnSubmit.classList.replace('btn-secondary', 'btn-success');
+        }
+    }
 
-    <!-- Selección de bodega destino -->
-    <div class="form-group mb-3">
-        <label for="bodega_destino">Bodega Destino:</label>
-        <select name="bodega_destino" id="bodega_destino" class="form-control" required>
-            {% for bodega in bodegas %}
-            <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
-            {% endfor %}
-        </select>
-    </div>
-
-    <!-- Campo para cantidad -->
-    <div class="form-group mb-3">
-        <label for="cantidad">Cantidad:</label>
-        <input type="number" name="cantidad" id="cantidad" class="form-control" required>
-    </div>
-
-    <button type="submit" class="btn btn-primary">Realizar Traslado</button>
-</form>
-{% endif %}
+    if(origen && destino) {
+        origen.addEventListener('change', validarBodegas);
+        destino.addEventListener('change', validarBodegas);
+    }
+</script>
 {% endblock %}
-
-    
-
-
-
-
-

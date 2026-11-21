@@ -1,58 +1,108 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
 {% block content %}
-<div class="container mt-5">
-    <h2>Redistribuir Stock: {{ producto.nombre }}</h2>
-    <h5>Stock total disponible: {{ stock_total }}</h5>
+<style>
+    .dist-card { border: none; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+    .stock-badge { font-size: 1.2rem; padding: 10px 20px; border-radius: 10px; }
+    .table-dist td { padding: 15px 10px; }
+    .input-qty { font-weight: bold; border-radius: 8px; text-align: center; border: 2px solid #eee; }
+    .input-qty:focus { border-color: #198754; box-shadow: none; }
+</style>
 
-    <form method="post">
-        {% csrf_token %}
-        {% if error %}
-            <div class="alert alert-danger">{{ error }}</div>
-        {% endif %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card dist-card">
+                <div class="card-body p-5">
+                    <div class="text-center mb-4">
+                        <h2 class="fw-bold text-dark">Redistribuir Stock</h2>
+                        <h4 class="text-primary">{{ producto.nombre }}</h4>
+                        <div class="d-inline-block bg-light stock-badge mt-2 border">
+                            <span class="text-muted small text-uppercase d-block">Total Disponible</span>
+                            <span class="fw-bold" id="total_disponible">{{ stock_total|floatformat:0|intcomma }}</span>
+                        </div>
+                    </div>
 
-        <table class="table table-bordered">
-            <thead>
-                <tr>
-                    <th>Bodega</th>
-                    <th>Cantidad actual</th>
-                    <th>Nueva cantidad</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for bodega, cantidad in inventario_bodegas %}
-                <tr>
-                    <td>{{ bodega.nombre }}</td>
-                    <td>{{ cantidad }}</td>
-                    <td>
-                        <input type="number" 
-                               name="bodega_{{ bodega.id }}" 
-                               min="0" 
-                               max="{{ stock_total }}" 
-                               value="{{ cantidad }}" 
-                               class="form-control">
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                    <form method="post" id="dist-form">
+                        {% csrf_token %}
+                        {% if error %}
+                            <div class="alert alert-danger border-0 shadow-sm">{{ error }}</div>
+                        {% endif %}
 
-        <button type="submit" class="btn btn-success">Guardar Distribución</button>
-    </form>
+                        <div class="table-responsive rounded-3 border mb-4">
+                            <table class="table table-hover align-middle mb-0 table-dist">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th class="ps-4">Ubicación / Bodega</th>
+                                        <th class="text-center">Actual</th>
+                                        <th class="text-center" style="width: 200px;">Nueva Cantidad</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for bodega, cantidad in inventario_bodegas %}
+                                    <tr>
+                                        <td class="ps-4">
+                                            <div class="fw-bold text-dark">{{ bodega.nombre }}</div>
+                                            <small class="text-muted">ID: #{{ bodega.id }}</small>
+                                        </td>
+                                        <td class="text-center text-muted">
+                                            {{ cantidad|floatformat:0|intcomma }}
+                                        </td>
+                                        <td>
+                                            <input type="number" 
+                                                   name="bodega_{{ bodega.id }}" 
+                                                   min="0" 
+                                                   value="{{ cantidad }}" 
+                                                   class="form-control input-qty qty-input">
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="alert alert-info d-flex justify-content-between align-items-center shadow-sm">
+                            <span>Suma de distribución: <strong id="suma_actual">0</strong></span>
+                            <span id="mensaje_alerta"></span>
+                        </div>
+
+                        <div class="d-flex justify-content-between mt-4">
+                            <a href="{% url 'lista_productos' %}" class="btn btn-light px-4">Volver</a>
+                            <button type="submit" class="btn btn-success btn-lg px-5 shadow fw-bold">
+                                <i class="bi bi-check2-circle me-2"></i>Guardar Distribución
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
+
+<script>
+    const inputs = document.querySelectorAll('.qty-input');
+    const totalMax = parseInt("{{ stock_total }}");
+    const sumaDisplay = document.getElementById('suma_actual');
+    const mensajeAlerta = document.getElementById('mensaje_alerta');
+
+    function calcular() {
+        let suma = 0;
+        inputs.forEach(input => {
+            suma += parseInt(input.value) || 0;
+        });
+        sumaDisplay.innerText = suma.toLocaleString('es-CL');
+
+        if (suma > totalMax) {
+            mensajeAlerta.innerHTML = '<span class="badge bg-danger">⚠️ Excede el stock total</span>';
+        } else if (suma < totalMax) {
+            mensajeAlerta.innerHTML = '<span class="badge bg-warning text-dark">Faltan ' + (totalMax - suma) + ' por asignar</span>';
+        } else {
+            mensajeAlerta.innerHTML = '<span class="badge bg-success">✅ Distribución exacta</span>';
+        }
+    }
+
+    inputs.forEach(i => i.addEventListener('input', calcular));
+    calcular(); // Ejecutar al cargar
+</script>
 {% endblock %}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

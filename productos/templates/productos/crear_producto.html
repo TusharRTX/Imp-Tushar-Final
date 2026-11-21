@@ -1,28 +1,126 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
-{% block title %}Crear Producto{% endblock %}
+{% block title %}Gestión de Productos | Importadora Tushar{% endblock %}
 
 {% block content %}
-<h1>Crear Producto</h1>
+<style>
+    .card-custom { border: none; border-radius: 15px; transition: 0.3s; height: 100%; }
+    .card-manual { border-top: 5px solid #0d6efd; box-shadow: 0 5px 20px rgba(13, 110, 253, 0.1); }
+    .card-excel { border-top: 5px solid #198754; box-shadow: 0 5px 20px rgba(25, 135, 84, 0.1); }
+    .section-icon { font-size: 2rem; margin-bottom: 15px; }
+    .form-label { font-weight: 600; font-size: 0.9rem; color: #555; }
+    .form-control { border-radius: 8px; padding: 10px; border: 1px solid #ddd; }
+    .form-control:focus { border-color: #0d6efd; box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.05); }
+    /* Estilo para los campos de form.as_p */
+    form p { margin-bottom: 15px; }
+    form input, form select, form textarea { 
+        display: block; width: 100%; padding: .375rem .75rem; font-size: 1rem; line-height: 1.5; color: #212529; 
+        background-color: #fff; background-clip: padding-box; border: 1px solid #ced4da; border-radius: .375rem;
+    }
+</style>
 
-<h2>Agregar Producto Manualmente</h2>
-<form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit" class="btn btn-primary">Crear Producto</button>
-</form>
-
-<hr>
-
-<h2>Cargar Productos desde Excel</h2>
-<form method="post" action="{% url 'cargar_productos' %}" enctype="multipart/form-data">
-    {% csrf_token %}
-    <div class="mb-3">
-        <label for="archivo_excel">Seleccionar archivo Excel:</label>
-        <input type="file" name="archivo_excel" id="archivo_excel" class="form-control" accept=".xlsx, .xls" required>
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 text-dark">
+        <div>
+            <h1 class="fw-bold mb-0">Gestión de Inventario</h1>
+            <p class="text-muted">Cree productos nuevos o actualice masivamente mediante Excel.</p>
+        </div>
+        <a href="{% url 'lista_productos' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Volver a la Lista
+        </a>
     </div>
-    <button type="submit" class="btn btn-success">Cargar Productos</button>
-</form>
 
-<a href="{% url 'lista_productos' %}" class="btn btn-secondary mt-3">Volver</a>
+    <div id="alert-container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show auto-dismiss shadow-sm border-0" role="alert">
+                    <i class="bi bi-info-circle me-2"></i> {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="row g-4 mt-2">
+        <div class="col-md-7">
+            <div class="card card-custom card-manual">
+                <div class="card-body p-4">
+                    <div class="section-icon text-primary"><i class="bi bi-keyboard"></i></div>
+                    <h4 class="fw-bold mb-4 text-dark">Agregar Producto Manualmente</h4>
+                    
+                    <form method="post" enctype="multipart/form-data" id="manual-form">
+                        {% csrf_token %}
+                        <div class="row">
+                            <div class="col-12">
+                                {{ form.as_p }}
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid mt-4">
+                            <button type="submit" class="btn btn-primary btn-lg fw-bold shadow">
+                                <i class="bi bi-plus-circle me-2"></i>Registrar Producto
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-5">
+            <div class="card card-custom card-excel">
+                <div class="card-body p-4">
+                    <div class="section-icon text-success"><i class="bi bi-file-earmark-excel"></i></div>
+                    <h4 class="fw-bold mb-4 text-dark">Carga Masiva</h4>
+                    
+                    <div class="bg-light p-3 rounded-3 mb-4 border-start border-success border-4">
+                        <p class="mb-0 small text-dark">
+                            <strong>Instrucciones:</strong><br>
+                            • Use el <strong>Código</strong> como identificador único.<br>
+                            • El sistema actualizará precios y stock si el producto ya existe.
+                        </p>
+                    </div>
+
+                    <form method="post" action="{% url 'cargar_productos' %}" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="mb-4">
+                            <label for="archivo_excel" class="form-label">Seleccionar Plantilla Excel</label>
+                            <input type="file" name="archivo_excel" id="archivo_excel" class="form-control" accept=".xlsx, .xls">
+                        </div>
+                        
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success btn-lg fw-bold shadow">
+                                <i class="bi bi-cloud-arrow-up me-2"></i>Procesar Archivo
+                            </button>
+                        </div>
+                    </form>
+                    
+                    <div class="mt-5 text-center p-4 border rounded-3 bg-light border-dashed">
+                        <i class="bi bi-info-circle text-muted mb-2 d-block fs-3"></i>
+                        <p class="small text-muted mb-0">Asegúrese de que las columnas coincidan con el formato: <br><strong>Código, Nombre, Precio, Stock.</strong></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // 1. Auto-cerrar alertas
+        const alerts = document.querySelectorAll('.auto-dismiss');
+        alerts.forEach(function(alert) {
+            setTimeout(function() {
+                const bsAlert = new bootstrap.Alert(alert);
+                bsAlert.close();
+            }, 3000);
+        });
+
+        // 2. 🔥 ELIMINAR OBLIGATORIEDAD DE CAMPOS (REQUERIMIENTO USUARIO)
+        const manualInputs = document.querySelectorAll('#manual-form input, #manual-form select, #manual-form textarea');
+        manualInputs.forEach(input => {
+            input.removeAttribute('required');
+        });
+    });
+</script>
 {% endblock %}

@@ -1,30 +1,142 @@
 {% extends 'base.html' %}
 {% load dict_extras %}
-
-{% block title %}Editar Producto{% endblock %}
+{% load humanize %} {% block title %}Editar Producto | Importadora Tushar{% endblock %}
 
 {% block content %}
-<h1>Editar Producto</h1>
+<style>
+    .edit-card {
+        border: none;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        background-color: #ffffff;
+    }
+    .section-title {
+        border-left: 5px solid #0d6efd;
+        padding-left: 15px;
+        margin-bottom: 25px;
+        color: #333;
+        font-weight: 700;
+    }
+    .form-label {
+        font-weight: 600;
+        color: #555;
+        margin-bottom: 8px;
+    }
+    .form-control {
+        border-radius: 8px;
+        padding: 12px;
+        border: 1px solid #dee2e6;
+        transition: all 0.2s;
+    }
+    .form-control:focus {
+        border-color: #0d6efd;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.1);
+    }
+    .input-group-text {
+        background-color: #f8f9fa;
+        border-radius: 8px 0 0 8px;
+    }
+    .btn-save {
+        padding: 12px 30px;
+        border-radius: 10px;
+        font-weight: bold;
+        letter-spacing: 0.5px;
+    }
+</style>
 
-<form method="POST" enctype="multipart/form-data" action="{% url 'editar_producto' producto.id %}">
-    {% csrf_token %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card edit-card">
+                <div class="card-body p-5">
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h1 class="h2 fw-bold text-dark m-0">
+                            <i class="bi bi-pencil-square text-primary me-2"></i>Editar Producto
+                        </h1>
+                        <span class="badge bg-light text-dark border p-2">
+                            ID: #{{ producto.id }}
+                        </span>
+                    </div>
 
-    <div class="form-group">
-        <label for="codigo">Código</label>
-        <input type="text" name="codigo" id="codigo" class="form-control" value="{{ producto.codigo }}" required>
+                    <form method="POST" enctype="multipart/form-data" action="{% url 'editar_producto' producto.id %}">
+                        {% csrf_token %}
+
+                        <h4 class="section-title">Información General</h4>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label for="codigo" class="form-label">Código Interno</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-hash"></i></span>
+                                    <input type="text" name="codigo" id="codigo" class="form-control" 
+                                           value="{{ producto.codigo }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="codigo_barra" class="form-label">Código de Barras</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                                    <input type="text" name="codigo_barra" id="codigo_barra" class="form-control"
+                                           value="{{ producto.codigo_barra|default:'' }}">
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label for="nombre" class="form-label">Nombre Completo del Producto</label>
+                                <input type="text" name="nombre" id="nombre" class="form-control" 
+                                       value="{{ producto.nombre }}" required>
+                            </div>
+                        </div>
+
+                        <h4 class="section-title">Gestión de Precios</h4>
+                        <div class="row g-3 mb-5">
+                            <div class="col-md-4">
+                                <label for="precio_costo" class="form-label text-muted small text-uppercase">Precio Costo</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input type="number" step="1" name="precio_costo" id="precio_costo" class="form-control fw-bold" 
+                                           value="{{ producto.precio_costo|floatformat:0 }}" required>
+                                </div>
+                                <small class="text-muted">Actual: ${{ producto.precio_costo|floatformat:0|intcomma }}</small>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="precio_detalle" class="form-label text-primary small text-uppercase">Precio Detalle</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-primary text-white border-primary">$</span>
+                                    <input type="number" step="1" name="precio_detalle" id="precio_detalle" class="form-control fw-bold border-primary"
+                                           value="{{ producto.precio_detalle|floatformat:0|default:'' }}">
+                                </div>
+                                <small class="text-primary">Actual: ${{ producto.precio_detalle|floatformat:0|intcomma }}</small>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="precio_mayor" class="form-label text-success small text-uppercase">Precio Mayor</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-success text-white border-success">$</span>
+                                    <input type="number" step="1" name="precio_mayor" id="precio_mayor" class="form-control fw-bold border-success"
+                                           value="{{ producto.precio_mayor|floatformat:0|default:'' }}">
+                                </div>
+                                <small class="text-success">Actual: ${{ producto.precio_mayor|floatformat:0|intcomma }}</small>
+                            </div>
+                        </div>
+
+                        <hr class="my-5">
+
+                        <div class="d-flex justify-content-end gap-3">
+                            <a href="{% url 'lista_productos' %}" class="btn btn-light btn-save text-muted">
+                                <i class="bi bi-x-circle me-1"></i> Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-primary btn-save shadow">
+                                <i class="bi bi-check-lg me-1"></i> Guardar Cambios
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
+</div>
+{% endblock %}
 
-    <div class="form-group">
-        <label for="nombre">Nombre</label>
-        <input type="text" name="nombre" id="nombre" class="form-control" value="{{ producto.nombre }}" required>
-    </div>
-
-    <div class="form-group">
-        <label for="precio_costo">Precio Costo</label>
-        <input type="number" step="0.01" name="precio_costo" id="precio_costo" class="form-control" value="{{ producto.precio_costo }}" required>
-    </div>
-
-    <h4 class="mt-4">Stock por Bodega</h4>
+    <!-- <h4 class="mt-4">Stock por Bodega</h4>
     <table class="table table-bordered">
         <thead>
             <tr>
@@ -47,12 +159,8 @@
             {% endwith %}
             {% endfor %}
         </tbody>
-    </table>
+    </table> -->
 
-    <button type="submit" class="btn btn-primary">Guardar Cambios</button>
-    <a href="{% url 'lista_productos' %}" class="btn btn-secondary">Cancelar</a>
-</form>
-{% endblock %}
 
 
 

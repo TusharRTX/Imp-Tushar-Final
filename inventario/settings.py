@@ -29,7 +29,7 @@ SECRET_KEY = 'django-insecure-o)hsh*q3z%vhrznxzf%)qe8$ybb018f5t#*)a1-e@x1yq4f^&&
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['170.239.84.226']
 
 
 # Application definition
@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',
     'rest_framework',  # Para la API REST
     'corsheaders',  # Para CORS
     'productos', 
@@ -92,16 +93,29 @@ WSGI_APPLICATION = 'inventario.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.mysql',
+#         'NAME': 'test',  # Cambia por el nombre de tu base de datos
+#         'USER': 'root',  # El nombre de usuario
+#         'PASSWORD': 't26341194m',
+#         'HOST': 'localhost',
+#         'PORT': '3306',  # El puerto por defecto de MySQL
+#     }
+# }
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'test',  # Cambia por el nombre de tu base de datos
-        'USER': 'root',  # El nombre de usuario
-        'PASSWORD': '',
-        'HOST': 'localhost',
-        'PORT': '3306',  # El puerto por defecto de MySQL
+        'NAME': 'empresa_db',
+        'USER': 'django_user',
+        'PASSWORD': 'django123',
+        'HOST': 'db',
+        'PORT': '3306',
     }
 }
+
+ALLOWED_HOSTS = ['*']
 
 # DATABASES = {
 #     'default': {
@@ -141,11 +155,16 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
+# USE_I18N = True
+
+# USE_TZ = True
+# TIME_ZONE = 'America/Santiago'  # o la que uses
+
+# settings.py
+TIME_ZONE = 'America/Santiago' # O tu zona horaria actual
 USE_I18N = True
-
-USE_TZ = True
-TIME_ZONE = 'America/Santiago'  # o la que uses
-
+USE_L10N = True
+USE_TZ = True  # <--- PRUEBA CAMBIANDO ESTO A FALSE TEMPORALMENTE
 
 
 
