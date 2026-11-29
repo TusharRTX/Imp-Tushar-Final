@@ -104,32 +104,29 @@ WSGI_APPLICATION = 'inventario.wsgi.application'
 #     }
 # }
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'empresa_db',
-        'USER': 'django_user',
-        'PASSWORD': 'django123',
-        'HOST': 'db',
-        'PORT': '3306',
-    }
-}
-
-ALLOWED_HOSTS = ['*']
-
 # DATABASES = {
 #     'default': {
 #         'ENGINE': 'django.db.backends.mysql',
-#         'NAME': 'importadoratushar',
-#         'USER': 'admin',
-#         'PASSWORD': 'Tushargamer200_',
-#         'HOST': 'importadoratushar.chi0m8q24kwh.us-east-2.rds.amazonaws.com',
+#         'NAME': 'empresa_db',
+#         'USER': 'django_user',
+#         'PASSWORD': 'django123',
+#         'HOST': 'db',
 #         'PORT': '3306',
-#         'OPTIONS': {
-#             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-#         }
 #     }
 # }
+
+ALLOWED_HOSTS = ['*']
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': 'test',
+        'USER': 'root',
+        'PASSWORD': '',
+        'HOST': 'localhost',
+        'PORT': '3306'
+    }
+}
 
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
